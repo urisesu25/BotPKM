@@ -15750,6 +15750,15 @@ function ServerMsgTick()
 		elseif (TotalFrame - ServerMsgStart > 5 and Var8000[2] ~= 0) or TotalFrame - ServerMsgStart > 3600 then --the script sets variable 0x8001 when the box was closed
 			LockFromScript = 0
 			ServerMsgStart = -1
+			ServerMsgFree = 0
+		elseif TotalFrame - ServerMsgStart > 60 then   --the box is gone although the script did not say so: half a second with the player free
+			local g = gAddress[GameID]
+			if IsInMenu() == 0 and emu:read8(g.gLockControls) == 0 and emu:read8(g.gScriptLoad) == 2 then ServerMsgFree = (ServerMsgFree or 0) + 1 else ServerMsgFree = 0 end
+			if ServerMsgFree > 30 then
+				LockFromScript = 0
+				ServerMsgStart = -1
+				ServerMsgFree = 0
+			end
 		end
 		return
 	end
