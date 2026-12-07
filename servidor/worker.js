@@ -26,6 +26,8 @@ export class Sala extends DurableObject {
     super(ctx, env)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
     this.puestos = {}                                // 1..4: {ws, nombre, llave, jugando, desde}
+    this.gen = 0                                     // Quetzal: hasta que generacion salen Pokemon (0: lo que diga el codigo)
+    ctx.blockConcurrencyWhile(async () => { this.gen = await ctx.storage.get('gen') || 0 })
     for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a?.puesto) this.puestos[a.puesto] = {...a, ws} }
   }
   fetch() {
@@ -41,7 +43,7 @@ export class Sala extends DurableObject {
     for (const n in this.puestos) { const p = this.puestos[n]; j[n] = {nombre: p.nombre, jugando: p.jugando, conectado: !!p.ws, vez: p.vez} }
     return j
   }
-  texto() { return JSON.stringify({t: 'estado', jugadores: this.jugadores()}) }
+  texto() { return JSON.stringify({t: 'estado', jugadores: this.jugadores(), gen: this.gen}) }
   estado() { const t = this.texto(); for (const w of this.ctx.getWebSockets()) try { w.send(t) } catch {} }
   apunta(n) { const {ws, nombre, llave, jugando, vez} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando, vez}) }
   mio(ws) { for (const n in this.puestos) if (this.puestos[n].ws === ws) return +n; return 0 }
@@ -80,7 +82,10 @@ export class Sala extends DurableObject {
       this.apunta(n)
       ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre}))
     } else if (m.t === 'jugando' && yo) { this.puestos[yo].jugando = true; this.apunta(yo) }
-    else if (m.t === 'levantarse' && yo) { delete this.puestos[yo]; ws.serializeAttachment({}) }
+    else if (m.t === 'gen' && yo) {                  // igual para todos: no se cambia si alguien ya juega
+      const g = m.gen | 0
+      if (g >= 1 && g <= 9 && !Object.values(this.puestos).some(p => p.jugando)) { this.gen = g; this.ctx.storage.put('gen', g) }
+    } else if (m.t === 'levantarse' && yo) { delete this.puestos[yo]; ws.serializeAttachment({}) }
     else if (m.t === 'sortear' && yo) {              // reparte los sitios al azar entre quienes estan, si nadie ha empezado
       const g = Object.values(this.puestos).filter(p => p.ws)
       if (g.length < 2 || g.some(p => p.jugando)) return

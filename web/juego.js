@@ -18,7 +18,8 @@ const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('rea
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 
 // ------------------------------------------------------------------ sala
-let op = leerCodigo('')
+let op = leerCodigo(''), genSala = 0
+const gen = () => genSala || op.gen || 9                      // Quetzal: hasta que generacion
 let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []
 let llave = sessionStorage.llave || (sessionStorage.llave = hex(crypto.getRandomValues(new Uint8Array(12))))
 try { $('nombre').value = localStorage['nombre' + perfil] || '' } catch {}
@@ -31,7 +32,7 @@ function conectar() {
     visto = Date.now()
     if (data === 'pong') return
     const m = JSON.parse(data)
-    if (m.t === 'estado') { jugadores = m.jugadores; corte = 0; pintar() }
+    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; corte = 0; pintar(); mirarGen() }
     else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el sitio ' + m.puesto + ', en el equipo ' + (m.puesto < 3 ? 'rojo.' : 'azul.')); pintar(); if (jugando) w.send('{"t":"jugando"}') }
     else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
   }
@@ -62,7 +63,7 @@ function entrar(c) {
   if (!/^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/.test(c)) { decir('Ese código no vale. Son letras y números, como PIKA-7K2M9Q.'); return }
   $('codigo').value = codigo = c; op = leerCodigo(c); verOpciones(); if (rom) mirarPartida()
   if (ws) { const v = ws; ws = null; v.close() }
-  puesto = 0
+  puesto = 0; genSala = 0; jugadores = {}; pintar()
   const u = new URL(location); u.searchParams.set('sala', c); history.replaceState(null, '', u)
   conectar()
 }
@@ -91,10 +92,23 @@ function pintar() {
   const sentados = Object.values(jugadores).filter(j => j.conectado)
   $('apuntar').hidden = !op.sorteo || !!puesto; $('sortear').hidden = !op.sorteo || !puesto
   $('sortear').disabled = sentados.length < 2 || sentados.some(j => j.jugando)
-  presentes()
+  presentes(); pintarGen()
   $('quien').textContent = 'Sala ' + codigo
   $('red').textContent = Object.keys(jugadores).filter(n => jugadores[n].jugando).map(n => jugadores[n].nombre).join(', ')
   listo()
+}
+function pintarGen() {
+  const alguien = Object.values(jugadores).find(j => j.jugando)
+  $('genQuetzal').hidden = tipo !== 'QUETZAL'
+  $('gen').value = gen(); $('gen').disabled = !puesto || !!alguien
+  $('genAyuda').textContent = !puesto ? 'Para elegirlo, entra en la sala y siéntate en un sitio.' : alguien ? 'No se puede cambiar mientras alguien de la sala está jugando (' + alguien.nombre + ').'
+    : 'Vale para todos los de la sala. Cuenta cuando activáis el modo aleatorio de Quetzal al empezar una partida nueva.'
+}
+for (let g = 9; g; g--) $('gen').add(new Option(g === 9 ? 'de todas las generaciones (1.ª a 9.ª)' : g === 1 ? 'solo de la 1.ª generación' : 'de la 1.ª a la ' + g + '.ª generación', g))
+$('gen').onchange = () => ws.send(JSON.stringify({t: 'gen', gen: +$('gen').value}))
+let genUsada = 0
+function mirarGen() {                                        // la han cambiado justo mientras se abria el juego
+  if (jugando && tipo === 'QUETZAL' && genUsada !== gen()) { genUsada = gen(); orden('@aviso Han cambiado las generaciones de la sala. Recarga la página para jugar todos igual.') }
 }
 const listo = () => { $('jugar').disabled = !(puesto && rom) }
 $('entrar').onclick = () => entrar($('codigo').value)
@@ -121,7 +135,6 @@ function verOpciones() {
   const l = []
   if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates por parejas salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
   if (op.azar) l.push(...reglasAzar(op))
-  if (op.gen && !op.azar) l.push('En Quetzal, el modo aleatorio del juego solo saca Pokémon hasta la ' + op.gen + '.ª generación.')
   if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
   if (op.sorteo) l.push('Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
@@ -150,7 +163,7 @@ async function ponerJuego(datos, titulo, recordar) {
   if (datos.length < 0x100000 || datos[0xB2] !== 0x96) { decir('Ese archivo no es un juego de Game Boy Advance (.gba).'); return }
   rom = datos; sello = hex(await crypto.subtle.digest('SHA-256', datos))
   $('juego').textContent = titulo
-  tipo = cual(datos)
+  tipo = cual(datos); pintarGen()
   await mirarPartida()
   if (recordar) try { await guardar('rom', {titulo, datos}) } catch { decir('El navegador no tiene sitio para recordar el juego: tendrás que elegirlo cada vez.') }
   listo()
@@ -216,14 +229,14 @@ $('jugar').onclick = async () => {
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
-    lua(`GENERACION=${op.gen || 9} NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    lua(`GENERACION=${genUsada = gen()} NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
   lienzo = $('pantalla').getContext('2d'); img = lienzo.createImageData(240, 160)
   window.M = M; window.lua = lua
   jugando = true
   $('sala').hidden = true; $('partidaVista').hidden = false
-  ws.send('{"t":"jugando"}')
+  ws.send('{"t":"jugando"}'); mirarGen()
   antes = performance.now()
   const r = new Worker('reloj.js'); r.onmessage = tic           // sigue aunque la pestana este tapada
   setInterval(vigilarPartida, 1500)
