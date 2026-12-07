@@ -275,6 +275,7 @@ local soyA, esperaDesde, propio, teclasMias, teclasSuyas, F, misPuestos, antes, 
 local cont = 0
 local quieto
 local reparto
+local congelado        -- B: su propio combate, parado justo antes de empezar para entrar en el de A
 
 local function libre()
   local g = G()
@@ -318,12 +319,16 @@ end
 local function dinero() local d, k = dineroDir() return d and emu:read32(d) ~ k end
 local dineroAntes
 
-local function empezar()
-  dineroAntes = dinero()
+local function deHistoria()
   -- clase de combate: 0, 4, 5, 7 = entrenador normal. En los demas (lideres, rival, jefes) hay un guion detras que da la medalla o
   -- sigue la historia: el companero tiene que hacerlo tambien, asi que para el no se marca como vencido
   local modo = emu:read8(MPBattleAddress[GameID].opp - (QUETZAL and 4 or 2))
-  D.normal = modo == 0 or modo == 4 or modo == 5 or modo == 7
+  return not (modo == 0 or modo == 4 or modo == 5 or modo == 7)
+end
+local function mapa() return emu:read16(emu:read32(G().gSaveBlock1Ptr) + (MPCompat.PosEnPartida or 0) + 4) end
+local function empezar()
+  dineroAntes = dinero()
+  D.normal = not deHistoria()
   F = 0
   D.abandonado = false
   D.rivalNuevo()
@@ -446,10 +451,25 @@ local function devolverJuego()
 end
 D.prestar, D.devolverJuego = prestar, devolverJuego
 
+-- los dos empiezan un combate a la vez: B deja el suyo parado y entra en el de A
+local function unirse()
+  local g, a = G(), MPBattleAddress[GameID]
+  congelado = {opp = emu:read16(a.opp), opp2 = emu:read16(a.opp + 2), mapa = mapa(), historia = deHistoria()}
+  emu:write32(g.gMainCallback, a.initbattle + 1)
+  propio = emu:saveStateBuffer(0)
+  emu:write32(g.gMainCallback, quieto)
+  fase, D.rotulado = "voy", nil
+  mandar(D.companero(), "E", miEquipo())
+  log("Los dos empezais un combate a la vez: entras en el de tu companero")
+end
+local function descongelar()             -- A ya no esta: sigue con el suyo
+  fase, propio, D.antesCb = nil, nil, nil
+  if congelado then congelado = nil emu:write32(G().gMainCallback, MPBattleAddress[GameID].initbattle + 1) end
+end
 manejar.P = function(de)
   if de ~= D.companero() then return end
   if D.compatible == false then mandar(de, "N", "") return end
-  if fase == "pido" and D.yo > de then D.solo("los dos habeis empezado un combate a la vez") return end
+  if fase == "pido" and D.yo > de and D.compatible then unirse() return end
   if not fase and D.compatible then fase = "voy" propio = nil end       -- (si aun no se sabe, A vuelve a preguntar)
 end
 manejar.N = function(de) D.solo("tu companero tiene otro juego") end
@@ -460,7 +480,7 @@ function D.crc()
   return D.crcJuego
 end
 manejar.X = function(de)                 -- A ha seguido solo
-  if fase == "voy" then fase = nil propio = nil end
+  if fase == "voy" then descongelar() end
 end
 manejar.F = function(de, datos)
   if fase ~= "voy" then return end
@@ -472,6 +492,8 @@ manejar.F = function(de, datos)
   soyA = false
   D.apuntarDuenos(huecosA)
   empezar()
+  local c = congelado
+  if c then c.mismo = trainer == c.opp or c.historia and not D.normal and mapa() == c.mapa end
 end
 manejar.T = function(de, datos)
   if not teclasSuyas then return end
@@ -497,18 +519,24 @@ function D.solo(porque)
   log("Combate en solitario: %s", tostring(porque))
 end
 
--- el entrenador solo tiene un Pokemon: se le da otro igual para que sea doble
+-- el rival lleva siempre 2, 4 o 6: si son impares se repite el primero, justo antes del ultimo (que suele ser el mas fuerte)
 local rivalVisto
 local function completarRival()
   local g = G()
   if emu:read32(g.gMainCallback) == MPBattleAddress[GameID].initbattle + 1 then return end   -- aun se esta creando el equipo rival
-  local uno, dos = leerMon(g.gEnemyParty), leerMon(g.gEnemyParty + TAM)
+  if emu:read8(g.gMainCallback + 0x435) & 2 == 0 then return end                             -- gMain.inBattle: se pone al acabar de crearlo
+  local uno = leerMon(g.gEnemyParty)
   if not vale(uno) or psMax(uno) == 0 then return end
   rivalVisto = true
-  if string.unpack("<I4", dos) ~= 0 or psMax(dos) > 0 then return end
-  ponerMon(g.gEnemyParty + TAM, uno)
-  if QUETZAL and emu:read8(g.gEnemyPartyCount) == 1 then emu:write8(g.gEnemyPartyCount, 2) end
-  log("El rival solo tenia un Pokemon: ahora tiene dos")
+  local n = 1
+  while n < 6 and psMax(leerMon(g.gEnemyParty + n * TAM)) > 0 do n = n + 1 end
+  D.rivales = n
+  if n % 2 == 0 then return end
+  local fin = g.gEnemyParty + (n - 1) * TAM
+  ponerMon(fin + TAM, leerMon(fin))
+  ponerMon(fin, uno)
+  if QUETZAL and emu:read8(g.gEnemyPartyCount) == n then emu:write8(g.gEnemyPartyCount, n + 1) end
+  log("El rival tenia %d Pokemon: ahora tiene %d", n, n + 1)
 end
 
 function D.rivalNuevo() rivalVisto = false end
@@ -598,7 +626,7 @@ local function seguirReparto()
   if not reparto then return end
   local g, r = G(), reparto
   if r.espera > 0 then r.espera = r.espera - 1 return end
-  if IsInMenu() ~= 0 then return end
+  if IsInMenu() ~= 0 and not r.ya then return end
   local NOTA = g.gBuffer1 + 0xF8
   if r.paso == 1 then
     llamar({{0x8292408, 0, NOTA}})                                -- limite de nivel de la partida
@@ -634,6 +662,23 @@ local function seguirReparto()
   end
 end
 
+-- B iba a empezar otro combate a la vez: vuelve a ese momento. Si era el mismo rival, ya cuenta como hecho para los dos
+local function seguirMio()
+  local g, a, c = G(), MPBattleAddress[GameID], congelado
+  emu:write16(a.opp, c.opp) emu:write16(a.opp + 2, c.opp2)
+  local puede = false
+  for i = 0, 5 do puede = puede or vale(leerMon(g.gParty + i * TAM)) end
+  fase, congelado, D.antesCb = nil, nil, nil
+  if c.mismo or not puede then
+    emu:write8(a.outcome, c.mismo and c.resultado or 2)
+    emu:write32(g.gMainCallback, emu:read32(g.gMainCallback + 4))          -- gMain.savedCallback: lo que hace el juego al acabar el combate
+    log("Era el mismo rival: cuenta para los dos")
+  elseif ruta(D.companero()) then                                          -- era otro: ahora le toca a A entrar en el de B
+    fase, esperaDesde, D.rotulado = "pido", cont, nil
+    mandar(D.companero(), "P", "")
+  else emu:write32(g.gMainCallback, a.initbattle + 1) end
+end
+
 -- fin: cada uno recupera lo suyo
 local function terminar()
   local g = G()
@@ -647,6 +692,7 @@ local function terminar()
     desviar(false)
     devolverJuego()
     emu:loadStateBuffer(propio, 0)
+    if congelado then emu:write32(g.gMainCallback, quieto) congelado.resultado = resultado end
     base = partir(miEquipo())
     if premio > 0 then
       local d, k = dineroDir()
@@ -678,7 +724,8 @@ local function terminar()
   emu:write8(g.gPartyCount, n)
   -- todo el equipo gana la misma experiencia que el que mas ha ganado
   if QUETZAL then
-    D.repartoQuetzal(n, mejor, ganado, not soyA and resultado == 1 and D.normal and trainer or nil)
+    D.repartoQuetzal(n, mejor, ganado, not soyA and resultado == 1 and D.normal and not (congelado and congelado.mismo) and trainer or nil)
+    reparto.ya = congelado
   elseif mejor > 0 then
     for i = 1, n do
       local falta = mejor - (ganado[i] or 0)
@@ -695,7 +742,7 @@ local function terminar()
   end
   log("Fin del combate (resultado %d). Experiencia para el resto: %d", resultado, mejor)
   desviar(false)
-  D.activo, fase, propio, antes = false, nil, nil, nil
+  D.activo, fase, propio, antes = false, congelado and "sigo" or nil, nil, nil
   D.ultimo = resultado
 end
 
@@ -760,7 +807,13 @@ function D.fotograma()
     if not ruta(D.companero()) then D.solo("el companero se ha desconectado")
     elseif cont - esperaDesde > 120 and emu:getKeys() & 0x304 == 0x304 then D.solo("has pulsado L + R + SELECT") end
   elseif fase == "voy" and not ruta(D.companero()) then
-    fase, propio = nil, nil
+    descongelar()
+  elseif fase == "voy" and congelado then rotulo(D.ROTULO2)
+  elseif fase == "sigo" then
+    rotulo(D.ROTULO2)
+    if not reparto then seguirMio() end
+  elseif fase == "voy" and cb == a.initbattle + 1 and D.antesCb ~= cb and D.compatible and emu:read32(g.gBattleTypeFlags) & ~1 == 8 and buscarQuieto() then
+    unirse()
   elseif fase == "voy" and not propio and not reparto and libre() then
     local eq = miEquipo()
     propio = emu:saveStateBuffer(0)
@@ -769,6 +822,7 @@ function D.fotograma()
   end
   D.antesCb = cb
 end
+D.ROTULO2 = {"¡COMBATE POR PAREJAS!", "Entras con tu compañero..."}
 D.ROTULO = {"¡COMBATE POR PAREJAS!", "Esperando a tu compañero...", "(tiene que estar libre en el mapa)", "", ROTULO_PIE}
 function D.fase() return tostring(fase) end
 callbacks:add("frame", function()
