@@ -1,4 +1,5 @@
 import {aleatorio, cual} from './aleatorio.js'
+import {AZAR, leerCodigo, nuevoCodigo, reglasAzar} from './opciones.js'
 import {Red, Presentes} from './red.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
@@ -17,9 +18,7 @@ const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('rea
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 
 // ------------------------------------------------------------------ sala
-// El codigo lleva las opciones delante: A aleatorio igual para todos, D aleatorio distinto para cada uno, N nuzlocke, S parejas por sorteo (por ejemplo, AN-K3F9QX)
-const opciones = c => { const m = /^([AD]?)(N?)(S?)-/.exec(c); return {azar: !!m?.[1], distinto: m?.[1] === 'D', nuz: !!m?.[2], sorteo: !!m?.[3]} }
-let op = opciones('')
+let op = leerCodigo('')
 let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []
 let llave = sessionStorage.llave || (sessionStorage.llave = hex(crypto.getRandomValues(new Uint8Array(12))))
 try { $('nombre').value = localStorage['nombre' + perfil] || '' } catch {}
@@ -61,7 +60,7 @@ function entrar(c) {
   c = c.trim().toUpperCase()
   if (!c) { decir('Escribe el código o crea una sala nueva.'); return }
   if (!/^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/.test(c)) { decir('Ese código no vale. Son letras y números, como PIKA-7K2M9Q.'); return }
-  $('codigo').value = codigo = c; op = opciones(c); verOpciones(); if (rom) mirarPartida()
+  $('codigo').value = codigo = c; op = leerCodigo(c); verOpciones(); if (rom) mirarPartida()
   if (ws) { const v = ws; ws = null; v.close() }
   puesto = 0
   const u = new URL(location); u.searchParams.set('sala', c); history.replaceState(null, '', u)
@@ -100,10 +99,15 @@ function pintar() {
 const listo = () => { $('jugar').disabled = !(puesto && rom) }
 $('entrar').onclick = () => entrar($('codigo').value)
 $('codigo').onkeydown = e => { if (e.key === 'Enter') entrar($('codigo').value) }
-$('crear').onclick = () => {
-  const l = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6))
-  entrar(($('oAzar').value + ($('oNuz').checked ? 'N' : '') + ($('oSorteo').checked ? 'S' : '') || 'PIKA') + '-' + [...r].map(x => l[x % l.length]).join(''))
+for (const g of new Set(AZAR.map(x => x.g))) { const f = document.createElement('fieldset'), t = document.createElement('legend'); t.textContent = g; f.append(t); f.dataset.g = g; $('masAzar').append(f) }
+for (const x of AZAR) {
+  const l = document.createElement('label'), c = document.createElement('input')
+  c.type = 'checkbox'; c.id = 'o_' + x.id; c.checked = !!x.si
+  l.append(c, ' ' + x.nombre + (x.rf ? ' (Rojo Fuego)' : '')); $('masAzar').querySelector(`[data-g="${x.g}"]`).append(l)
 }
+$('crear').onclick = () => entrar(nuevoCodigo($('oAzar').value, x => $('o_' + x.id).checked, $('oNuz').checked, $('oSorteo').checked))
+$('oAzar').onchange = () => { $('masAzar').hidden = !$('oAzar').value }
+$('oAzar').onchange()
 $('copiar').onclick = async () => {
   const u = new URL(location); u.searchParams.delete('perfil')
   try { await navigator.clipboard.writeText(u.href); $('copiar').textContent = 'Copiado' } catch { prompt('Copia este enlace:', u.href) }
@@ -115,6 +119,7 @@ $('sortear').onclick = () => ws.send('{"t":"sortear"}')
 function verOpciones() {
   const l = []
   if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates por parejas salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
+  if (op.azar) l.push(...reglasAzar(op))
   if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
   if (op.sorteo) l.push('Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
@@ -203,7 +208,7 @@ $('jugar').onclick = async () => {
   try {
     M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: (para, d) => red.enviar(para, d)})
     await Promise.all(LUAS.map(async f => { const r = await fetch('lua/' + f + '.lua'); if (!r.ok) throw Error(f); M.FS.writeFile(f + '.lua', new Uint8Array(await r.arrayBuffer())) }))
-    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave) : rom
+    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave, op) : rom
     if (op.nuz && reglas) { const l = await leer('nuz' + cajon); if (l) M.FS.writeFile('nuzlocke.txt', l); $('nuz').hidden = false }
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)

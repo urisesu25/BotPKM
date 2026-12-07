@@ -1,13 +1,15 @@
 // El bot de Discord: /sala crea una sala con sus opciones y da el enlace. Discord llama aqui; no hay ningun programa encendido.
+import {AZAR, leerCodigo, nuevoCodigo, reglasAzar} from '../web/opciones.js'
 const JSONR = d => new Response(JSON.stringify(d), {headers: {'content-type': 'application/json'}})
 const bytes = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16))
-const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const COMANDO = {
   name: 'sala', description: 'Crea una sala para jugar a Pokémon en pareja', options: [
     {type: 3, name: 'juego', description: 'El juego que vais a usar (cada uno con el suyo, de su ordenador)', required: true, choices: ['LGPika', 'Rojo Fuego', 'Quetzal'].map(x => ({name: x, value: x}))},
     {type: 3, name: 'equipos', description: 'Cómo se hacen las parejas', choices: [{name: 'Cada uno elige sitio', value: 'elegir'}, {name: 'Por sorteo', value: 'sorteo'}]},
     {type: 5, name: 'nuzlocke', description: 'El Pokémon que cae no vuelve, y solo una captura por zona'},
     {type: 3, name: 'aleatorio', description: 'Pokémon salvajes y de entrenadores cambiados al azar', choices: [{name: 'Sí, iguales para todos', value: 'A'}, {name: 'Sí, distintos para cada uno', value: 'D'}]},
+    // lo demas solo cuenta con aleatorio
+    ...AZAR.map(x => ({type: 5, name: x.bot, description: x.nombre + (x.rf ? ' (Rojo Fuego)' : '') + (x.si ? '. Ya viene puesto' : '')})),
   ],
 }
 const api = async (env, metodo, ruta, datos) => {
@@ -50,14 +52,14 @@ export async function discord(q, env, origen) {
   if (i.type === 1) return JSONR({type: 1})
   if (i.type !== 2 || i.data.name !== 'sala') return JSONR({type: 4, data: {content: 'No conozco esa orden.', flags: 64}})
   const o = Object.fromEntries((i.data.options || []).map(x => [x.name, x.value])), quetzal = o.juego === 'Quetzal'
-  const r = crypto.getRandomValues(new Uint8Array(6))
-  const modo = (!quetzal && {A: 'A', D: 'D'}[o.aleatorio] || '') + (o.nuzlocke && !quetzal ? 'N' : '') + (o.equipos === 'sorteo' ? 'S' : '')
-  const codigo = (modo || 'PIKA') + '-' + [...r].map(x => LETRAS[x % 32]).join('')
+  const azar = !quetzal && {A: 'A', D: 'D'}[o.aleatorio] || ''
+  const codigo = nuevoCodigo(azar, x => o[x.bot] ?? x.si, o.nuzlocke && !quetzal, o.equipos === 'sorteo')
   const reglas = [o.equipos === 'sorteo' ? 'Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».' : 'Cada uno elige su sitio: 1 y 2 son pareja, 3 y 4 son pareja.']
   if (quetzal && (o.nuzlocke || o.aleatorio)) reglas.push('En Quetzal, el Nuzlocke y el modo aleatorio se activan dentro del propio juego, al empezar una partida nueva. Poned todos lo mismo.')
   else {
     if (o.nuzlocke) reglas.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
     if (o.aleatorio) reglas.push(o.aleatorio === 'D' ? 'Aleatorio: cada jugador tiene sus propios Pokémon cambiados.' : 'Aleatorio: Pokémon cambiados al azar, los mismos para todos los de la sala.')
+    if (azar) reglas.push(...reglasAzar(leerCodigo(codigo), o.juego === 'Rojo Fuego'))
   }
   return JSONR({type: 4, data: {
     allowed_mentions: {parse: []},

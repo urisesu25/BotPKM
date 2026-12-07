@@ -12,3 +12,4 @@ pruebas/
 *.txt
 *.bat
 servidor/publicar.mjs
+*.jpg
