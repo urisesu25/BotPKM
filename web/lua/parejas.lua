@@ -275,6 +275,7 @@ local soyA, esperaDesde, propio, teclasMias, teclasSuyas, F, misPuestos, antes, 
 local cont = 0
 local quieto
 local reparto
+local mapaLucha        -- B: donde esta A luchando
 local congelado        -- B: su propio combate, parado justo antes de empezar para entrar en el de A
 
 local function libre()
@@ -326,6 +327,63 @@ local function deHistoria()
   return not (modo == 0 or modo == 4 or modo == 5 or modo == 7)
 end
 local function mapa() return emu:read16(emu:read32(G().gSaveBlock1Ptr) + (MPCompat.PosEnPartida or 0) + 4) end
+-- El rival es otro entrenador segun el inicial (y en Quetzal segun seas chico o chica), y los lideres de Quetzal segun la dificultad.
+-- Esto dice "quien es" de verdad, para reconocerlo aunque el numero cambie; nil: solo vale el numero
+local function quienEs(t)
+  if QUETZAL then
+    local f = 0x851C240 + t * 32
+    local clase, cara = emu:read8(f + 12), emu:read8(f + 14)
+    if clase == 0x32 and (cara == 0x47 or cara == 0x48) then return "rival" end
+    return (clase == 0x1F or clase == 0x20 or clase == 0x26) and cara or nil
+  end
+  local c = emu:read8(MPBattleAddress[GameID].trainers + t * 40 + 1)
+  return c == 0x51 and 1 or (c == 0x59 or c == 0x5A) and 2 or nil
+end
+local function mismoRival(t1, m1, t2, m2)
+  return t1 == t2 or m1 == m2 and quienEs(t1) ~= nil and quienEs(t1) == quienEs(t2)
+end
+local function banderaVencido(t)
+  local b = emu:read32(G().gSaveBlock1Ptr)
+  if QUETZAL then return b + 0xA0 + t // 8, 1 << t % 8 end
+  local f = MPCoopFlags[G().sGameVersion]
+  return b + f.offset + (f.first + t) // 8, 1 << (f.first + t) % 8
+end
+local function yaVencido(t) local d, b = banderaVencido(t) return emu:read8(d) & b ~= 0 end
+
+-- Combates de historia (rival, lideres, jefes) que B ya ha ganado ayudando a A. Cuando B llega a ese combate no se repite: el juego
+-- sigue como si lo acabara de ganar (la escena, la medalla...). La pagina guarda esta lista a la vez que la partida.
+local ganados                             -- lista de {id de la partida, entrenador, mapa}
+local HECHOS = "hechos.txt"
+local function misGanados()
+  if ganados then return ganados end
+  ganados = {}
+  local f = WEB and io.open(HECHOS)
+  if f then
+    for l in f:lines() do
+      local i, t, m = l:match("^(%d+) (%d+) (%d+)$")
+      if i then ganados[#ganados + 1] = {tonumber(i), tonumber(t), tonumber(m)} end
+    end
+    f:close()
+  end
+  return ganados
+end
+local function apuntarGanados()
+  local f = WEB and io.open(HECHOS, "w")
+  if not f then return end
+  for _, v in ipairs(ganados) do f:write(v[1], " ", v[2], " ", v[3], string.char(10)) end
+  f:close()
+end
+local function yaGanado(t, m, quitar)
+  local id = miEO()
+  for i, v in ipairs(misGanados()) do
+    if v[1] == id and mismoRival(v[2], v[3], t, m) then
+      if quitar then table.remove(ganados, i) apuntarGanados() end
+      return true
+    end
+  end
+  return false
+end
+
 local function empezar()
   dineroAntes = dinero()
   D.normal = not deHistoria()
@@ -493,7 +551,8 @@ manejar.F = function(de, datos)
   D.apuntarDuenos(huecosA)
   empezar()
   local c = congelado
-  if c then c.mismo = trainer == c.opp or c.historia and not D.normal and mapa() == c.mapa end
+  mapaLucha = mapa()
+  if c then c.mismo = mismoRival(trainer, mapaLucha, c.opp, c.mapa) end
 end
 manejar.T = function(de, datos)
   if not teclasSuyas then return end
@@ -740,6 +799,11 @@ local function terminar()
     local d = emu:read32(g.gSaveBlock1Ptr) + f.offset + (f.first + trainer) // 8
     emu:write8(d, emu:read8(d) | (1 << ((f.first + trainer) % 8)))
   end
+  if not soyA and resultado == 1 and not D.normal and not (congelado and congelado.mismo) and not yaVencido(trainer) and not yaGanado(trainer, mapaLucha) then
+    ganados[#ganados + 1] = {(miEO()), trainer, mapaLucha}
+    apuntarGanados()
+    log("Este combate de la historia tambien cuenta para ti")
+  end
   log("Fin del combate (resultado %d). Experiencia para el resto: %d", resultado, mejor)
   desviar(false)
   D.activo, fase, propio, antes = false, congelado and "sigo" or nil, nil, nil
@@ -791,7 +855,13 @@ function D.fotograma()
   end
   if cont % 60 == 0 then presentarse() end
   local cb = emu:read32(g.gMainCallback)
-  if not fase and cb == a.initbattle + 1 and D.antesCb ~= cb then
+  if (not fase or fase == "voy" and not propio) and cb == a.initbattle + 1 and D.antesCb ~= cb and emu:read32(g.gBattleTypeFlags) & ~1 == 8 and deHistoria()
+    and yaGanado(emu:read16(a.opp), mapa(), true) then
+    emu:write8(a.outcome, 1)
+    emu:write32(g.gMainCallback, emu:read32(g.gMainCallback + 4))          -- gMain.savedCallback: lo que hace el juego al acabar el combate
+    log("A este rival ya lo ganasteis juntos: sigue la historia")
+    if WEB then _log("@aviso A este rival ya lo ganasteis juntos: no hay que repetir el combate.") end
+  elseif not fase and cb == a.initbattle + 1 and D.antesCb ~= cb then
     if D.saltar then D.saltar = false
     elseif emu:read32(g.gBattleTypeFlags) & ~1 == 8 and ruta(D.companero()) and buscarQuieto() then
       fase = "pido"

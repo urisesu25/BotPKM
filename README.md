@@ -15,3 +15,5 @@ También se elige hasta qué generación salen los Pokémon al azar (de la 1.ª 
 En la página hay un control de volumen y una ventana para elegir las teclas; se recuerdan en cada navegador.
 
 Para probarlo en local: `npm install` y `npm start`.
+
+Los combates de la historia (rival, líderes, jefes) que se ganan ayudando al compañero no se repiten: al llegar a ese rival, el juego sigue como si lo acabaras de ganar, con su escena, su medalla y su premio. La lista se guarda en el navegador junto a la partida.

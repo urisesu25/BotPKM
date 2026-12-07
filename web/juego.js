@@ -194,7 +194,9 @@ async function vigilarPartida() {                            // se guarda cuando
   if (!iguales(dudosa, s)) { dudosa = s; return }
   sav = s; dudosa = null
   if (s.every(x => x === 255)) return
-  try { await guardar('sav' + cajon, s) } catch { $('red').textContent = '¡No se ha podido guardar! Descarga la partida.' }
+  let h = new Uint8Array()                                   // rivales que ya gano ayudando (va siempre con la partida guardada)
+  try { h = M.FS.readFile('hechos.txt') } catch {}
+  try { await guardar('sav' + cajon, s); await guardar('hechos' + cajon, h) } catch { $('red').textContent = '¡No se ha podido guardar! Descarga la partida.' }
 }
 $('bajar').onclick = () => {
   const a = document.createElement('a')
@@ -226,6 +228,7 @@ $('jugar').onclick = async () => {
     await Promise.all(LUAS.map(async f => { const r = await fetch('lua/' + f + '.lua'); if (!r.ok) throw Error(f); M.FS.writeFile(f + '.lua', new Uint8Array(await r.arrayBuffer())) }))
     const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave, op) : rom
     if (op.nuz && reglas) { const l = await leer('nuz' + cajon); if (l) M.FS.writeFile('nuzlocke.txt', l); $('nuz').hidden = false }
+    const h = await leer('hechos' + cajon); if (h) M.FS.writeFile('hechos.txt', h)
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
