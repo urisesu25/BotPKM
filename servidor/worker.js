@@ -1,0 +1,100 @@
+// Servidor en Cloudflare: la pagina (carpeta web), las salas y el bot de Discord. No guarda juegos ni partidas: solo hace de cartero.
+import {DurableObject} from 'cloudflare:workers'
+import {discord, preparar} from './discord.js'
+
+const CODIGO = /^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/
+export default {
+  async fetch(q, env) {
+    const u = new URL(q.url)
+    if (u.pathname === '/sala') {
+      const codigo = (u.searchParams.get('codigo') || '').toUpperCase()
+      if (q.headers.get('Upgrade') !== 'websocket') return new Response('Solo para el juego', {status: 426})
+      const o = q.headers.get('Origin')
+      if (o && new URL(o).host !== u.host) return new Response('No', {status: 403})
+      if (!CODIGO.test(codigo)) return new Response('Codigo', {status: 400})
+      return env.SALAS.get(env.SALAS.idFromName(codigo)).fetch(q)
+    }
+    if (u.pathname === '/discord' && q.method === 'POST') return discord(q, env, u.origin)
+    if (u.pathname === '/preparar-bot' && q.method === 'GET') return preparar(env, u.origin)
+    return env.ASSETS.fetch(q)
+  },
+}
+const limpio = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 9)
+
+export class Sala extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
+    this.puestos = {}                                // 1..4: {ws, nombre, llave, jugando, desde}
+    for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a?.puesto) this.puestos[a.puesto] = {...a, ws} }
+  }
+  fetch() {
+    if (this.ctx.getWebSockets().length >= 12) return new Response('Sala llena', {status: 429})
+    const [suyo, mio] = Object.values(new WebSocketPair())
+    this.ctx.acceptWebSocket(mio)
+    mio.serializeAttachment({})
+    mio.send(this.texto())
+    return new Response(null, {status: 101, webSocket: suyo})
+  }
+  jugadores() {
+    const j = {}
+    for (const n in this.puestos) { const p = this.puestos[n]; j[n] = {nombre: p.nombre, jugando: p.jugando, conectado: !!p.ws} }
+    return j
+  }
+  texto() { return JSON.stringify({t: 'estado', jugadores: this.jugadores()}) }
+  estado() { const t = this.texto(); for (const w of this.ctx.getWebSockets()) try { w.send(t) } catch {} }
+  apunta(n) { const {ws, nombre, llave, jugando} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando}) }
+  mio(ws) { for (const n in this.puestos) if (this.puestos[n].ws === ws) return +n; return 0 }
+  webSocketMessage(ws, d) {
+    const yo = this.mio(ws)
+    if (typeof d !== 'string') {                     // varias cartas juntas: para(1) largo(3) datos...   ->   de(1) largo(3) datos...
+      if (!yo || d.byteLength > 8 << 20) return
+      const b = new Uint8Array(d), para = {}
+      for (let p = 0; p + 4 <= b.length;) {
+        const n = b[p], f = p + 4 + (b[p + 1] | b[p + 2] << 8 | b[p + 3] << 16)
+        if (f > b.length) return
+        b[p] = yo; (para[n] ||= []).push(b.subarray(p, f)); p = f
+      }
+      for (const n in para) {
+        const w = +n !== yo && this.puestos[n]?.ws
+        if (!w) continue
+        let t = para[n][0]
+        if (para[n].length > 1) { t = new Uint8Array(para[n].reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of para[n]) { t.set(x, o); o += x.length } }
+        try { w.send(t) } catch {}
+      }
+      return
+    }
+    let m
+    try { m = JSON.parse(d) } catch { return }
+    if (m.t === 'sentarse') {
+      let n = m.puesto | 0
+      const llave = String(m.llave || '').slice(0, 64), vale = o => !o || o.llave === llave || (!o.ws && Date.now() - o.desde > 30000)
+      if (!n) n = yo || [1, 2, 3, 4].find(k => this.puestos[k]?.llave === llave) || [1, 2, 3, 4].find(k => vale(this.puestos[k])) || 0       // el primero libre
+      const o = this.puestos[n]
+      if (!(n >= 1 && n <= 4 && vale(o))) { ws.send(JSON.stringify({t: 'ocupado', puesto: n})); return }
+      if (o?.ws && o.ws !== ws) { o.ws.serializeAttachment({}); try { o.ws.close(4003, 'otra ventana') } catch {} }
+      if (yo && yo !== n) delete this.puestos[yo]
+      let nombre = limpio(m.nombre) || 'JUGADOR' + n
+      for (const k in this.puestos) if (+k !== n && this.puestos[k].nombre.toLowerCase() === nombre.toLowerCase()) nombre = nombre.slice(0, 8) + n
+      this.puestos[n] = {ws, nombre, llave, jugando: false}
+      this.apunta(n)
+      ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre}))
+    } else if (m.t === 'jugando' && yo) { this.puestos[yo].jugando = true; this.apunta(yo) }
+    else if (m.t === 'levantarse' && yo) { delete this.puestos[yo]; ws.serializeAttachment({}) }
+    else if (m.t === 'sortear' && yo) {              // reparte los sitios al azar entre quienes estan, si nadie ha empezado
+      const g = Object.values(this.puestos).filter(p => p.ws)
+      if (g.length < 2 || g.some(p => p.jugando)) return
+      for (let i = g.length - 1; i; i--) { const k = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [g[i], g[k]] = [g[k], g[i]] }
+      this.puestos = {}
+      g.forEach((p, i) => { this.puestos[i + 1] = p; this.apunta(i + 1); try { p.ws.send(JSON.stringify({t: 'sentado', puesto: i + 1, nombre: p.nombre, sorteo: true})) } catch {} })
+    } else return
+    this.estado()
+  }
+  fuera(ws) {
+    const n = this.mio(ws)
+    if (n) Object.assign(this.puestos[n], {ws: null, jugando: false, desde: Date.now()})
+    this.estado()
+  }
+  webSocketClose(ws, c) { try { ws.close(c > 1000 && c !== 1005 && c !== 1006 && c !== 1015 ? c : 1000) } catch {} this.fuera(ws) }
+  webSocketError(ws) { this.fuera(ws) }
+}

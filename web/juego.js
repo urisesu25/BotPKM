@@ -1,0 +1,282 @@
+import {aleatorio, cual} from './aleatorio.js'
+const $ = id => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
+const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'datos', 'nuzlocke']
+const decir = t => { $('aviso').textContent = t }
+
+// ------------------------------------------------------------------ almacen del navegador (juego y partidas)
+const bd = new Promise((si, no) => {
+  const r = indexedDB.open('pokemon' + perfil, 1)
+  r.onupgradeneeded = () => r.result.createObjectStore('c')
+  r.onsuccess = () => si(r.result); r.onerror = () => no(r.error)
+})
+const pide = async (modo, f) => { const t = (await bd).transaction('c', modo), r = f(t.objectStore('c')); return new Promise((si, no) => { t.oncomplete = () => si(r.result); t.onerror = t.onabort = () => no(t.error) }) }
+const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('readwrite', c => c.put(v, k))
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
+
+// ------------------------------------------------------------------ sala
+// El codigo lleva las opciones delante: A aleatorio, N nuzlocke, S parejas por sorteo (por ejemplo, AN-K3F9QX)
+const opciones = c => { const m = /^(A?)(N?)(S?)-/.exec(c); return {azar: !!m?.[1], nuz: !!m?.[2], sorteo: !!m?.[3]} }
+let op = opciones('')
+let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []
+let llave = sessionStorage.llave || (sessionStorage.llave = hex(crypto.getRandomValues(new Uint8Array(12))))
+try { $('nombre').value = localStorage['nombre' + perfil] || '' } catch {}
+function conectar() {
+  const w = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/sala?codigo=' + encodeURIComponent(codigo))
+  w.binaryType = 'arraybuffer'
+  w.onopen = () => { visto = Date.now(); $('dentro').hidden = false; decir(''); if (puesto) sentar(puesto) }
+  w.onmessage = ({data}) => {
+    if (typeof data !== 'string') { if (M && jugando) { const b = new Uint8Array(data); for (let p = 0; p + 4 <= b.length;) { const f = p + 4 + (b[p + 1] | b[p + 2] << 8 | b[p + 3] << 16); entrada.push([b[p], b.subarray(p + 4, f)]); p = f } tic() } return }
+    visto = Date.now()
+    if (data === 'pong') return
+    const m = JSON.parse(data)
+    if (m.t === 'estado') { jugadores = m.jugadores; pintar() }
+    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el sitio ' + m.puesto + ', en el equipo ' + (m.puesto < 3 ? 'rojo.' : 'azul.')); pintar(); if (jugando) w.send('{"t":"jugando"}') }
+    else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
+  }
+  w.onclose = e => {
+    if (ws !== w) return
+    presentes('')
+    if (e.code === 4003) { decir('Has abierto la partida en otra ventana.'); $('red').textContent = 'Abierta en otra ventana'; return }
+    $('red').textContent = 'Reconectando…'; if (!jugando) decir('No consigo entrar en la sala. Sigo probando…')
+    setTimeout(() => { if (ws === w) conectar() }, 1500)
+  }
+}
+// Los mensajes se juntan en paquetes: pocos y grandes en el mapa, mas seguidos en combate
+let salida = [], largo = 0, ultimo = 0, visto = 0
+function enviar(para, d) { const c = new Uint8Array(d.length + 4); c[0] = para; c[1] = d.length; c[2] = d.length >> 8; c[3] = d.length >> 16; c.set(d, 4); salida.push(c); largo += c.length }
+function echar() {
+  const ya = performance.now()
+  if (!salida.length || ya - ultimo < (lucha ? 30 : 90)) return
+  ultimo = ya
+  if (ws?.readyState === 1) { const b = new Uint8Array(largo); let o = 0; for (const c of salida) { b.set(c, o); o += c.length } ws.send(b) }
+  salida = []; largo = 0
+}
+setInterval(() => {                                          // si el servidor no contesta en un rato, se vuelve a conectar
+  if (ws?.readyState !== 1) return
+  if (Date.now() - visto > 45000) { const v = ws; v.onclose({code: 1006}); v.onclose = null; v.close() } else ws.send('ping')
+}, 15000)
+function entrar(c) {
+  c = c.trim().toUpperCase()
+  if (!c) { decir('Escribe el código o crea una sala nueva.'); return }
+  if (!/^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/.test(c)) { decir('Ese código no vale. Son letras y números, como PIKA-7K2M9Q.'); return }
+  $('codigo').value = codigo = c; op = opciones(c); verOpciones(); if (rom) mirarPartida()
+  if (ws) { const v = ws; ws = null; v.close() }
+  puesto = 0; salida = []; largo = 0
+  const u = new URL(location); u.searchParams.set('sala', c); history.replaceState(null, '', u)
+  conectar()
+}
+const sentar = n => {
+  nombre = $('nombre').value.replace(/[^A-Za-z0-9]/g, '')
+  if (!nombre) { decir('Primero escribe tu nombre (letras y números).'); $('nombre').focus(); return }
+  try { localStorage['nombre' + perfil] = nombre } catch {}
+  decir(''); ws.send(JSON.stringify({t: 'sentarse', puesto: n, nombre, llave}))
+}
+let ultimos = null
+function presentes(t) { if (M && jugando && t !== ultimos) { ultimos = t; lua(`_presentes("${t}")`) } }
+function pintar() {
+  for (const b of document.querySelectorAll('[data-p]')) {
+    const j = jugadores[b.dataset.p]
+    b.textContent = b.dataset.p + '. ' + (j ? j.nombre + (j.jugando ? ' (jugando)' : j.conectado ? '' : ' (se ha ido)') : 'Libre')
+    b.disabled = op.sorteo
+    b.classList.toggle('mio', +b.dataset.p === puesto)
+  }
+  const sentados = Object.values(jugadores).filter(j => j.conectado)
+  $('apuntar').hidden = !op.sorteo || !!puesto; $('sortear').hidden = !op.sorteo || !puesto
+  $('sortear').disabled = sentados.length < 2 || sentados.some(j => j.jugando)
+  presentes(Object.keys(jugadores).filter(n => jugadores[n].jugando && +n !== puesto).join(''))
+  $('quien').textContent = 'Sala ' + codigo
+  $('red').textContent = Object.keys(jugadores).filter(n => jugadores[n].jugando).map(n => jugadores[n].nombre).join(', ')
+  listo()
+}
+const listo = () => { $('jugar').disabled = !(puesto && rom) }
+$('entrar').onclick = () => entrar($('codigo').value)
+$('codigo').onkeydown = e => { if (e.key === 'Enter') entrar($('codigo').value) }
+$('crear').onclick = () => {
+  const l = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6))
+  entrar((($('oAzar').checked ? 'A' : '') + ($('oNuz').checked ? 'N' : '') + ($('oSorteo').checked ? 'S' : '') || 'PIKA') + '-' + [...r].map(x => l[x % l.length]).join(''))
+}
+$('copiar').onclick = async () => {
+  const u = new URL(location); u.searchParams.delete('perfil')
+  try { await navigator.clipboard.writeText(u.href); $('copiar').textContent = 'Copiado' } catch { prompt('Copia este enlace:', u.href) }
+  setTimeout(() => { $('copiar').textContent = 'Copiar enlace' }, 1500)
+}
+for (const b of document.querySelectorAll('[data-p]')) b.onclick = () => sentar(+b.dataset.p)
+$('apuntar').onclick = () => sentar(0)
+$('sortear').onclick = () => ws.send('{"t":"sortear"}')
+function verOpciones() {
+  const l = []
+  if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, igual para todos los de la sala.')
+  if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
+  if (op.sorteo) l.push('Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».')
+  if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
+  $('reglas').replaceChildren(...l.map(t => { const x = document.createElement('li'); x.textContent = t; return x }))
+  $('comoSitio').textContent = op.sorteo ? 'Los dos del mismo equipo lucháis juntos.' : 'Elige tu sitio. Los dos del mismo equipo lucháis juntos.'
+}
+
+// ------------------------------------------------------------------ juego y partida guardada
+let rom, sello, sav, tipo, cajon = ''                          // cajon: nombre con el que se guarda la partida
+async function mirarPartida() {
+  const c = cajon = sello + (op.azar || op.nuz ? '-' + codigo : ''), s = await leer('sav' + c)
+  if (c !== cajon) return
+  sav = s
+  $('partida').textContent = sav ? 'Hay una partida guardada' : 'Empezarás de cero'
+  if ((op.azar || op.nuz) && tipo === 'QUETZAL') decir('En Quetzal, el Nuzlocke y el modo aleatorio se activan dentro del propio juego, al empezar una partida nueva. Poned todos lo mismo.')
+  else if ((op.azar || op.nuz) && !tipo) decir('Con este juego no funcionan el Nuzlocke ni el modo aleatorio de la sala.')
+}
+const codigo0 = () => ($('codigo').value || codigo).trim().toUpperCase()
+async function ponerJuego(datos, titulo, recordar) {
+  if (datos.length < 0x100000 || datos[0xB2] !== 0x96) { decir('Ese archivo no es un juego de Game Boy Advance (.gba).'); return }
+  rom = datos; sello = hex(await crypto.subtle.digest('SHA-256', datos))
+  $('juego').textContent = titulo
+  tipo = cual(datos)
+  await mirarPartida()
+  if (recordar) try { await guardar('rom', {titulo, datos}) } catch { decir('El navegador no tiene sitio para recordar el juego: tendrás que elegirlo cada vez.') }
+  listo()
+}
+$('elegir').onclick = () => $('rom').click()
+$('rom').onchange = async () => { const f = $('rom').files[0]; if (f) ponerJuego(new Uint8Array(await f.arrayBuffer()), f.name, true) }
+$('traer').onclick = () => rom ? $('sav').click() : decir('Primero elige el juego.')
+$('sav').onchange = async () => {
+  const f = $('sav').files[0]; if (!f) return
+  if (f.size < 0x8000 || f.size > 0x20100) { decir('Eso no parece una partida guardada.'); return }
+  if (sav && !confirm('Ya tienes una partida de este juego en el navegador. ¿La cambio por la del archivo?')) return
+  if (sav) await guardar('anterior' + cajon, sav)
+  sav = new Uint8Array(await f.arrayBuffer()); await guardar('sav' + cajon, sav)
+  $('partida').textContent = 'Partida traída: ' + f.name
+}
+leer('rom').then(r => { if (r && !rom) ponerJuego(r.datos, r.titulo, false) }).catch(() => {})
+
+function copiaGuardada() {
+  const p = M._malloc(4), n = M._web_guardada(p), d = M.HEAPU32[p >> 2]
+  M._free(p)
+  return M.HEAPU8.slice(d, d + n)
+}
+const iguales = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true }
+let dudosa
+async function vigilarPartida() {                            // se guarda cuando lleva dos vueltas sin cambiar
+  const s = copiaGuardada()
+  if (iguales(sav, s)) { dudosa = null; return }
+  if (!iguales(dudosa, s)) { dudosa = s; return }
+  sav = s; dudosa = null
+  if (s.every(x => x === 255)) return
+  try { await guardar('sav' + cajon, s) } catch { $('red').textContent = '¡No se ha podido guardar! Descarga la partida.' }
+}
+$('bajar').onclick = () => {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([copiaGuardada()])); a.download = $('juego').textContent.replace(/\.gba$/i, '') + '.sav'
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+// ------------------------------------------------------------------ emulador
+export const lua = s => M.ccall('web_lua', 'number', ['string'], [s])
+const pon = b => { const p = M._malloc(b.length); M.HEAPU8.set(b, p); return p }
+function huellas(d) {                                        // una marca por cada KB, para comparar juegos aleatorios distintos
+  const n = Math.ceil(d.length / 1024), r = new Uint32Array(n)
+  for (let b = 0; b < n; b++) { let h = 2166136261; const f = Math.min(d.length, (b + 1) * 1024); for (let i = b * 1024; i < f; i++) h = Math.imul(h ^ d[i], 16777619); r[b] = h }
+  return new Uint8Array(r.buffer)
+}
+let ctx, son, img, lienzo, registro = []
+window.registro = registro
+$('jugar').onclick = async () => {
+  $('jugar').disabled = true; decir('Preparando…')
+  try {
+    ctx = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'})
+    ctx.resume()
+    await ctx.audioWorklet.addModule('sonido.js')
+    son = new AudioWorkletNode(ctx, 'sonido', {outputChannelCount: [2]}); son.connect(ctx.destination)
+  } catch (e) { console.warn('sin sonido', e) }
+  try {
+    M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: enviar})
+    await Promise.all(LUAS.map(async f => { const r = await fetch('lua/' + f + '.lua'); if (!r.ok) throw Error(f); M.FS.writeFile(f + '.lua', new Uint8Array(await r.arrayBuffer())) }))
+    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', juego = op.azar && reglas ? aleatorio(rom, codigo) : rom
+    if (op.nuz && reglas) { const l = await leer('nuz' + cajon); if (l) M.FS.writeFile('nuzlocke.txt', l); $('nuz').hidden = false }
+    M.FS.writeFile('huellas.sum', huellas(juego))
+    const s = sav || new Uint8Array(0x20000).fill(255)
+    if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
+    lua(`NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    M._web_enganchar()
+  } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
+  lienzo = $('pantalla').getContext('2d'); img = lienzo.createImageData(240, 160)
+  window.M = M; window.lua = lua
+  jugando = true
+  $('sala').hidden = true; $('partidaVista').hidden = false
+  ws.send('{"t":"jugando"}')
+  antes = performance.now()
+  const r = new Worker('reloj.js'); r.onmessage = tic           // sigue aunque la pestana este tapada
+  setInterval(vigilarPartida, 1500)
+  requestAnimationFrame(dibujar)
+}
+const carteles = []
+function orden(t) {                                          // avisos de los guiones a la pagina
+  if (t === '@lucha') lucha = true
+  else if (t === '@mapa') lucha = false
+  else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
+  else if (t.startsWith('@nuz ')) {
+    const i = t.indexOf('\n'), [, n, z] = t.slice(0, i).split(' ')
+    $('nuz').textContent = `Nuzlocke: ${n} ${n === '1' ? 'caído' : 'caídos'}, ${z} ${z === '1' ? 'zona usada' : 'zonas usadas'}`
+    $('nuz').title = 'Caídos: ' + ([...t.matchAll(/^c \d+ (.*)$/gm)].map(x => x[1]).join(', ') || 'ninguno')
+    guardar('nuz' + cajon, t.slice(i + 1)).catch(() => {})
+  }
+}
+function cartel() {
+  $('cartel').textContent = carteles[0]; $('cartel').hidden = false
+  setTimeout(() => { carteles.shift(); if (carteles.length) cartel(); else $('cartel').hidden = true }, 6000)
+}
+let lucha = false, vuelta = 0
+const CUADRO = 1000 / 59.7275
+let antes = 0, debe = 0, nuevo = false, teclas = 0, toque = 0, dentro = false      // toque: para que no se pierda una pulsacion muy corta
+window.cuenta = {cuadros: 0, esperas: 0, peor: 0}
+function tic() {
+  if (!jugando || dentro) return
+  dentro = true
+  try {
+    for (const [de, d] of entrada.splice(0)) { const p = pon(d); M._web_recibir(de, p, d.length); M._free(p) }
+    if (++vuelta % 16 === 0) lua('_log(Duo.activo and "@lucha" or "@mapa")')
+    const ya = performance.now()
+    debe = Math.min(debe + (ya - antes) / CUADRO, 6); antes = ya
+    while (debe >= 1) {
+      if (window.programa) window.programa()
+      if (M._web_cuadro(teclas | toque | mando() | (window.autoteclas || 0))) { cuenta.esperas++; break }
+      toque = 0; debe--; nuevo = true; cuenta.cuadros++
+      const n = M._web_sonido()
+      if (son && n && !callado) { const p = M._web_audio() >> 1; const a = M.HEAP16.slice(p, p + n * 2); son.port.postMessage(a, [a.buffer]) }
+    }
+    echar()
+    cuenta.peor = Math.max(cuenta.peor, performance.now() - ya)
+  } finally { dentro = false }
+}
+function dibujar() {
+  requestAnimationFrame(dibujar)
+  if (!nuevo) return
+  nuevo = false
+  const p = M._web_video(); img.data.set(M.HEAPU8.subarray(p, p + 153600))
+  for (let i = 3; i < 153600; i += 4) img.data[i] = 255
+  lienzo.putImageData(img, 0, 0)
+}
+
+// ------------------------------------------------------------------ botones
+const MAPA = {KeyX: 0, KeyZ: 1, Backspace: 2, Enter: 3, ArrowRight: 4, ArrowLeft: 5, ArrowUp: 6, ArrowDown: 7, KeyS: 8, KeyA: 9}
+addEventListener('keydown', e => { if (jugando && e.code in MAPA) { e.preventDefault(); teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
+addEventListener('keyup', e => { if (e.code in MAPA) teclas &= ~(1 << MAPA[e.code]) })
+addEventListener('blur', () => { teclas = 0 })
+for (const b of document.querySelectorAll('[data-k]')) {
+  const k = 1 << b.dataset.k
+  b.onpointerdown = e => { e.preventDefault(); teclas |= k; toque |= k }
+  b.onpointerup = b.onpointercancel = b.onpointerleave = () => { teclas &= ~k }
+  b.oncontextmenu = e => e.preventDefault()
+}
+function mando() {
+  let t = 0
+  for (const g of navigator.getGamepads?.() || []) if (g) {
+    const b = i => g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0
+    t |= (b(0) && 1) | (b(1) || b(2) ? 2 : 0) | (b(8) && 4) | (b(9) && 8) | (b(15) || x > .5 ? 16 : 0) | (b(14) || x < -.5 ? 32 : 0) | (b(12) || y < -.5 ? 64 : 0) | (b(13) || y > .5 ? 128 : 0) | (b(5) && 256) | (b(4) && 512)
+  }
+  return t
+}
+let callado = false
+$('silencio').onclick = () => { callado = !callado; $('silencio').textContent = callado ? 'Poner sonido' : 'Silenciar'; $('silencio').blur() }
+$('grande').onclick = () => { $('grande').blur(); document.fullscreenElement ? document.exitFullscreen() : $('partidaVista').requestFullscreen().catch(() => {}) }
+addEventListener('beforeunload', e => { if (jugando) e.preventDefault() })
+if (q.get('sala')) entrar(q.get('sala'))

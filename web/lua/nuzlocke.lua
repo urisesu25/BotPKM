@@ -1,0 +1,95 @@
+-- Reglas Nuzlocke (LGPika y Rojo Fuego; Quetzal trae las suyas):
+--  * el Pokemon que se debilita ya no vuelve a luchar      * solo vale uno atrapado por zona
+-- La lista la guarda la pagina (linea "@nuz ..."), y se reconoce cada Pokemon por su numero de personalidad.
+local D, g, a = Duo, gAddress[GameID], MPBattleAddress[GameID]
+if GameID ~= "BPR1" and GameID ~= "BPRS" then return end
+Nuz = {caidos = {}, zonas = {}, id = nil, n = 0, z = 0}
+local N = Nuz
+local function avisar(t) _log("@aviso " .. t) end
+local function guardar()
+  local t = {"id " .. (N.id or 0)}
+  for p, v in pairs(N.caidos) do t[#t + 1] = "c " .. p .. " " .. v end
+  for z, p in pairs(N.zonas) do t[#t + 1] = "z " .. z .. " " .. p end
+  N.n, N.z = 0, 0
+  for _ in pairs(N.caidos) do N.n = N.n + 1 end
+  for _ in pairs(N.zonas) do N.z = N.z + 1 end
+  _log("@nuz " .. N.n .. " " .. N.z .. "\n" .. table.concat(t, "\n"))
+end
+local f = io.open("nuzlocke.txt")
+if f then
+  for l in f:lines() do
+    local k, x, y = l:match("^(%a+) (%d+) ?(.*)$")
+    if k == "id" then N.id = tonumber(x) elseif k == "c" then N.caidos[tonumber(x)] = y elseif k == "z" then N.zonas[tonumber(x)] = tonumber(y) end
+  end
+  f:close()
+end
+guardar()
+
+local RARAS = {[0x17] = "á", [0x1B] = "é", [0x6F] = "í", [0x23] = "ó", [0x27] = "ú", [0x29] = "ñ", [0] = " ", [0xB5] = "♂", [0xB6] = "♀", [0xAD] = ".", [0xAE] = "-"}
+local function mote(dir)
+  local t = {}
+  for i = 0, 9 do
+    local c = emu:read8(dir + 8 + i)
+    if c == 255 then break end
+    t[#t + 1] = c >= 0xBB and c < 0xD5 and string.char(c - 0xBB + 65) or c >= 0xD5 and c < 0xEF and string.char(c - 0xD5 + 97) or c >= 0xA1 and c < 0xAB and string.char(c - 0xA1 + 48) or RARAS[c] or ""
+  end
+  return (table.concat(t):gsub("%s+$", ""))
+end
+local function cuantos() return math.min(emu:read8(g.gPartyCount), 6) end
+
+local antes, mapa, enLucha, resultado, rival, zona, avisado, conPareja, nuevos = {}, 0, false, 0, 0, 0, false, false, {}
+local function paso()
+  if not D.activo and D.fase() == "nil" and N.id and emu:read32(emu:read32(g.gSaveBlock2Ptr) + 10) ~= N.id and IsInMenu() ~= 0 then antes = {} mapa = 0 return end
+  for i = 0, 5 do                                        -- quien acaba de caer (en combate, o por veneno andando)
+    local d = g.gParty + i * 100
+    local p, ps, tope = emu:read32(d), emu:read16(d + 0x56), emu:read16(d + 0x58)
+    local v = antes[i]
+    if v and p ~= 0 and v[1] == p and v[2] > 0 and ps == 0 and tope > 0 and tope == v[3] and not N.caidos[p] and (not D.activo or D.esMio(p)) then nuevos[p] = mote(d) end
+    antes[i] = {p, ps, tope}
+  end
+  if emu:read32(g.gMainCallback) & ~1 == g.BattleMainCB2 & ~1 then
+    if not enLucha then enLucha, zona, conPareja = true, emu:read8(g.gMapHeader + 0x14), D.activo end
+    resultado, rival = emu:read8(a.outcome), emu:read32(g.gEnemyParty)
+    N.mote = resultado == 7 and mote(g.gEnemyParty) or N.mote
+  end
+  if IsInMenu() ~= 0 or D.activo or D.fase() ~= "nil" or emu:read8(g.gLockControls) ~= 0 then mapa = 0 return end
+  mapa = mapa + 1
+  if mapa < 10 then return end
+  local yo = emu:read32(emu:read32(g.gSaveBlock2Ptr) + 10)
+  if N.id ~= yo then N.id, N.caidos, N.zonas, nuevos, enLucha = yo, {}, {}, {}, false guardar() end       -- partida nueva
+  if enLucha then
+    enLucha = false
+    if resultado == 7 and not conPareja and rival ~= 0 then
+      if not N.zonas[zona] then N.zonas[zona] = rival avisar("Primera captura de esta zona: " .. (N.mote or "") .. " se une al reto.")
+      else N.caidos[rival] = N.mote or "?" avisar("En esta zona ya habías atrapado uno: " .. (N.mote or "este") .. " no puede luchar.") end
+      guardar()
+    end
+  end
+  local n = cuantos()
+  if next(nuevos) then
+    local solo = n < 2 and N.n == 0 and not next(N.zonas)             -- el primer combate, con un solo Pokemon, no cuenta
+    for p, m in pairs(nuevos) do if not solo then N.caidos[p] = m avisar(m .. " ha caído. Ya no podrá volver a luchar.") end end
+    nuevos = {}
+    guardar()
+  end
+  local vivos, caido = 0, false
+  for i = 0, n - 1 do
+    local d = g.gParty + i * 100
+    if N.caidos[emu:read32(d)] then caido = caido or emu:read16(d + 0x56) > 0 elseif emu:read16(d + 0x56) > 0 then vivos = vivos + 1 end
+  end
+  if vivos == 0 then
+    if caido and not avisado then avisado = true avisar("Todo tu equipo ha caído. Deja a esos Pokémon en el PC y saca otros; si no te queda ninguno, el reto ha terminado.") end
+    return
+  end
+  avisado = false
+  if caido then
+    for i = 0, n - 1 do
+      local d = g.gParty + i * 100
+      if N.caidos[emu:read32(d)] then emu:write16(d + 0x56, 0) emu:write32(d + 0x50, 0) antes[i] = nil end
+    end
+  end
+end
+callbacks:add("frame", function()
+  local ok, e = pcall(paso)
+  if not ok and N.error ~= e then N.error = e _log("ERROR nuzlocke: " .. tostring(e)) end
+end)

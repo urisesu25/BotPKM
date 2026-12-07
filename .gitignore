@@ -1,0 +1,14 @@
+node_modules/
+herramientas/
+obj/
+pruebas/
+.wrangler/
+.dev.vars*
+.env*
+*.gba
+*.sav
+*.srm
+*.png
+*.txt
+*.bat
+servidor/publicar.mjs
