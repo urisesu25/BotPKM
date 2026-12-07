@@ -1,10 +1,10 @@
 import {aleatorio, cual} from './aleatorio.js'
-import {AZAR, leerCodigo, nuevoCodigo, reglasAzar} from './opciones.js'
+import {AZAR, CON_GEN, leerCodigo, nuevoCodigo, reglasAzar} from './opciones.js'
 import {Red, Presentes} from './red.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
-const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'datos', 'nuzlocke']
+const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'quetzal', 'datos', 'nuzlocke']
 const decir = t => { $('aviso').textContent = t }
 
 // ------------------------------------------------------------------ almacen del navegador (juego y partidas)
@@ -105,7 +105,8 @@ for (const x of AZAR) {
   c.type = 'checkbox'; c.id = 'o_' + x.id; c.checked = !!x.si
   l.append(c, ' ' + x.nombre + (x.rf ? ' (Rojo Fuego)' : '')); $('masAzar').querySelector(`[data-g="${x.g}"]`).append(l)
 }
-$('crear').onclick = () => entrar(nuevoCodigo($('oAzar').value, x => $('o_' + x.id).checked, $('oNuz').checked, $('oSorteo').checked))
+$('crear').onclick = () => entrar(nuevoCodigo($('oAzar').value, x => $('o_' + x.id).checked, $('oNuz').checked, $('oSorteo').checked, +$('oGen').value))
+for (const g of CON_GEN) $('oGen').add(new Option('Hasta la ' + g + '.ª', g))
 $('oAzar').onchange = () => { $('masAzar').hidden = !$('oAzar').value }
 $('oAzar').onchange()
 $('copiar').onclick = async () => {
@@ -120,6 +121,7 @@ function verOpciones() {
   const l = []
   if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates por parejas salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
   if (op.azar) l.push(...reglasAzar(op))
+  if (op.gen && !op.azar) l.push('En Quetzal, el modo aleatorio del juego solo saca Pokémon hasta la ' + op.gen + '.ª generación.')
   if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
   if (op.sorteo) l.push('Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
@@ -195,7 +197,7 @@ function huellas(d) {                                        // una marca por ca
   for (let b = 0; b < n; b++) { let h = 2166136261; const f = Math.min(d.length, (b + 1) * 1024); for (let i = b * 1024; i < f; i++) h = Math.imul(h ^ d[i], 16777619); r[b] = h }
   return new Uint8Array(r.buffer)
 }
-let ctx, son, img, lienzo, registro = []
+let ctx, son, vol, img, lienzo, registro = []
 window.registro = registro
 $('jugar').onclick = async () => {
   $('jugar').disabled = true; decir('Preparando…')
@@ -203,7 +205,8 @@ $('jugar').onclick = async () => {
     ctx = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'})
     ctx.resume()
     await ctx.audioWorklet.addModule('sonido.js')
-    son = new AudioWorkletNode(ctx, 'sonido', {outputChannelCount: [2]}); son.connect(ctx.destination)
+    son = new AudioWorkletNode(ctx, 'sonido', {outputChannelCount: [2]})
+    vol = ctx.createGain(); son.connect(vol).connect(ctx.destination); ponerVolumen()
   } catch (e) { console.warn('sin sonido', e) }
   try {
     M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: (para, d) => red.enviar(para, d)})
@@ -213,7 +216,7 @@ $('jugar').onclick = async () => {
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
-    lua(`NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    lua(`GENERACION=${op.gen || 9} NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
   lienzo = $('pantalla').getContext('2d'); img = lienzo.createImageData(240, 160)
@@ -275,8 +278,41 @@ function dibujar() {
 }
 
 // ------------------------------------------------------------------ botones
-const MAPA = {KeyX: 0, KeyZ: 1, Backspace: 2, Enter: 3, ArrowRight: 4, ArrowLeft: 5, ArrowUp: 6, ArrowDown: 7, KeyS: 8, KeyA: 9}
-addEventListener('keydown', e => { if (jugando && e.code in MAPA) { e.preventDefault(); teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
+const recuerda = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v } catch {} }
+const BOTONES = [[6, 'Arriba'], [7, 'Abajo'], [5, 'Izquierda'], [4, 'Derecha'], [0, 'Botón A (aceptar, hablar)'], [1, 'Botón B (cancelar, correr)'], [3, 'START (menú)'], [2, 'SELECT'], [9, 'L'], [8, 'R']]
+const DE_SERIE = [['KeyX', 'X'], ['KeyZ', 'Z'], ['Backspace', 'Retroceso'], ['Enter', 'Intro'], ['ArrowRight', '→'], ['ArrowLeft', '←'], ['ArrowUp', '↑'], ['ArrowDown', '↓'], ['KeyS', 'S'], ['KeyA', 'A']]
+const NOMBRES = {' ': 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', AltGraph: 'Alt Gr', Tab: 'Tabulador', CapsLock: 'Bloq Mayús', Delete: 'Supr', Insert: 'Insertar', Home: 'Inicio', End: 'Fin', PageUp: 'Re Pág', PageDown: 'Av Pág', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Dead: 'Tilde'}
+let mias = DE_SERIE, MAPA = {}, espera = -1                   // mias[boton] = [tecla, nombre].  espera: boton al que se le esta cambiando la tecla
+try { const m = JSON.parse(recuerda('teclas') || 'null'); if (m?.length === 10 && m.every(x => typeof x[0] === 'string' && typeof x[1] === 'string')) mias = m } catch {}
+function verTeclas() {
+  MAPA = Object.fromEntries(mias.map(([c], i) => [c, i]))
+  const n = i => mias[i][1]
+  $('teclas').textContent = `Moverse: ${n(6)} ${n(7)} ${n(5)} ${n(4)} · Botón A: ${n(0)} · Botón B: ${n(1)} · START: ${n(3)} · SELECT: ${n(2)} · L: ${n(9)} · R: ${n(8)}`
+  for (const b of $('listaTeclas').querySelectorAll('button')) { const i = +b.dataset.b; b.textContent = espera === i ? 'Pulsa una tecla…' : n(i); b.classList.toggle('mio', espera === i) }
+}
+for (const [i, t] of BOTONES) {
+  const f = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button')
+  s.textContent = t; b.className = 'suave'; b.dataset.b = i; b.setAttribute('aria-label', 'Cambiar la tecla de ' + t); b.onclick = () => { espera = espera === i ? -1 : i; verTeclas() }
+  f.append(s, b); $('listaTeclas').append(f)
+}
+for (const id of ['cambiarTeclas', 'cambiarTeclas2']) $(id).onclick = () => { $(id).blur(); teclas = 0; espera = -1; verTeclas(); $('ventanaTeclas').showModal() }
+$('deSerie').onclick = () => { mias = DE_SERIE; espera = -1; recuerda('teclas', JSON.stringify(mias)); verTeclas() }
+$('cerrarTeclas').onclick = () => $('ventanaTeclas').close()
+$('ventanaTeclas').onclose = () => { espera = -1; verTeclas() }
+$('ventanaTeclas').addEventListener('keydown', e => {
+  if (espera < 0) return
+  e.preventDefault(); e.stopPropagation()
+  if (e.code !== 'Escape' && e.code) {
+    const otra = mias.findIndex(x => x[0] === e.code), m = [...mias]
+    if (otra >= 0) m[otra] = mias[espera]                       // ya la usaba otro boton: se cambian entre ellos
+    m[espera] = [e.code, (/^Numpad\d/.test(e.code) ? 'Num ' : '') + (NOMBRES[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key))]
+    mias = m; recuerda('teclas', JSON.stringify(m))
+  }
+  espera = -1; verTeclas()
+})
+$('ventanaTeclas').addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault() })      // que soltar el espacio no vuelva a pulsar el boton
+verTeclas()
+addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
 addEventListener('keyup', e => { if (e.code in MAPA) teclas &= ~(1 << MAPA[e.code]) })
 addEventListener('blur', () => { teclas = 0 })
 for (const b of document.querySelectorAll('[data-k]')) {
@@ -294,6 +330,10 @@ function mando() {
   return t
 }
 let callado = false
+function ponerVolumen() { const v = +$('volumen').value; $('cuanto').textContent = v + ' %'; if (vol) vol.gain.value = (v / 100) ** 2 }
+$('volumen').value = recuerda('volumen') ?? 50; ponerVolumen()
+$('volumen').oninput = () => { ponerVolumen(); recuerda('volumen', $('volumen').value); if (callado) $('silencio').onclick() }
+$('volumen').onchange = () => $('volumen').blur()
 $('silencio').onclick = () => { callado = !callado; $('silencio').textContent = callado ? 'Poner sonido' : 'Silenciar'; $('silencio').blur() }
 $('grande').onclick = () => { $('grande').blur(); document.fullscreenElement ? document.exitFullscreen() : $('partidaVista').requestFullscreen().catch(() => {}) }
 addEventListener('beforeunload', e => { if (jugando) e.preventDefault() })

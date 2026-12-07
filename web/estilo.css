@@ -35,3 +35,6 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--s)}details label{disp
 footer{color:var(--s);font-size:13px;margin-top:20px}a{color:var(--a)}
 select{background:var(--f);color:var(--t);border:1px solid #45586a;border-radius:8px;padding:8px 10px;font:inherit;max-width:100%}details label{flex-wrap:wrap}#masAzar label{flex-wrap:nowrap}
 #masAzar input{flex:none}fieldset{border:1px solid #45586a;border-radius:8px;margin:8px 0;padding:4px 12px}legend{color:var(--s);padding:0 6px}
+.vol{display:flex;gap:8px;align-items:center}input[type=range]{width:120px!important;padding:0!important;border:0!important;background:none!important;accent-color:var(--a)}#cuanto{min-width:44px}
+dialog{background:var(--p);color:var(--t);border:1px solid #45586a;border-radius:12px;padding:18px 20px;width:min(440px,94vw)}dialog::backdrop{background:#000a}
+#listaTeclas div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0}#listaTeclas button{min-width:150px;padding:6px 12px}#listaTeclas button.mio{background:var(--a);color:#1d1600}

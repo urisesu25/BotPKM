@@ -1,0 +1,140 @@
+-- Quetzal: cada jugador ve la skin que llevan los demas. Todos tienen el mismo juego, asi que basta con decir
+-- donde estan los dibujos dentro de la ROM y los 16 colores; cada uno los lee de su propia copia
+local D = Duo
+local skins, mia, antes, n = {}, "", "", 0         -- skins[id del jugador] = {tablas = {[clase] = direccion}, clave = paleta}
+
+local function tabla(p) return MPInRom(p) and MPInRom(emu:read32(p)) and (emu:read16(p + 4) == 0x100 or emu:read16(p + 4) == 0x200) end
+
+-- lo que llevo puesto: id, clase (0 a pie, 1 bici, 2 surf, 5 bici acro), direccion de los dibujos y colores
+local function leer()
+  local g = gAddress[GameID]
+  local av, s = g.gPlayerAvatar, emu:read8(g.gPlayerAvatar + 4)
+  if s >= 64 or PositionData.Underwater then return nil end
+  local sp = g.gSpriteData + s * 0x44
+  local p = emu:read32(sp + 0xC)
+  local f = emu:read8(av)
+  if not tabla(p) then return nil end
+  return string.pack("<BBI4", PlayerID, (f & 8) ~= 0 and 2 or (f & 2) ~= 0 and 1 or (f & 4) ~= 0 and 5 or 0, p) .. emu:readRange(g.gPaletteUnfaded + 0x200 + 32 * (emu:read8(sp + 5) >> 4), 32)
+end
+
+callbacks:add("frame", function()
+  n = n + 1
+  if n % 15 ~= 0 or not MPCompat.Skins or D.activo or not GameID or not gAddress[GameID] or (PlayerID or 0) == 0 or IsInMenu() ~= 0 then return end
+  local t = leer()
+  if t and t == antes and (t ~= mia or n % 240 == 0) then            -- dos veces igual: no es un momento de cambio
+    mia = t
+    for k = 1, 4 do if k ~= D.yo and D.hay(k) then D.mandar(k, "K", t) end end
+  end
+  antes = t
+end)
+
+D.manejar.K = function(_, t)
+  if not MPCompat.Skins or #t ~= 38 then return end
+  local id, clase, p = string.unpack("<BBI4", t)
+  if not tabla(p) then return end
+  local s = skins[id] or {tablas = {}}
+  skins[id] = s
+  if clase == 0 and s.tablas[0] ~= p then s.tablas = {} end           -- otra skin
+  s.tablas[clase] = p
+  s.clave = "SKIN" .. id
+  OGSPalettes[s.clave] = {string.unpack("<" .. ("H"):rep(16), t, 7)}
+  OGSPalettes[s.clave][17] = nil
+  OGSTags[s.clave] = 0xFB20 + id
+end
+
+-- numero de dibujo en la tabla del juego para cada postura de GBA-PK
+local PIE = {2, 1, 0, 7, 8, 5, 6, 3, 4, [19] = 11, [20] = 16, [21] = 17, [22] = 10, [23] = 14, [24] = 15, [25] = 9, [26] = 12, [27] = 13}
+local BICI = {[10] = 2, [11] = 1, [12] = 0, [13] = 7, [14] = 8, [15] = 5, [16] = 6, [17] = 3, [18] = 4}
+for i = 54, 65 do BICI[i] = i < 58 and 2 or i < 62 and 0 or 1 end
+local SURF = {[34] = 0, [35] = 1, [36] = 2}
+
+function MPSkinDibujo(id, hueco, item)
+  local s = skins[id]
+  if not s then return false end
+  local a, p, k = item.Animation
+  if PIE[a] then p, k = s.tablas[0], PIE[a]
+  elseif BICI[a] then p, k = s.tablas[1] or s.tablas[5], BICI[a]
+  elseif SURF[a] then p, k = s.tablas[2], SURF[a] end
+  if not p then return false end
+  local d, t = emu:read32(p + 8 * k), emu:read16(p + 8 * k + 4)
+  if not MPInRom(d) or (t ~= 0x100 and t ~= 0x200) then return false end
+  local v = MPHw.OBJ_TILES + MPBankTile(hueco) * 32
+  if SURF[a] and t == 0x100 then                                      -- sobre la montura va de pie: centrado en el dibujo de 32x32
+    for i = 0, 15 do
+      local c = i % 4
+      for j = 0, 28, 4 do emu:write32(v + 32 * i + j, (c == 1 or c == 2) and emu:read32(d + 32 * (2 * (i // 4) + c - 1) + j) or 0) end
+    end
+    return true
+  end
+  for i = 0, t - 4, 4 do emu:write32(v + i, emu:read32(d + i)) end
+  item.SpriteSize = t == 0x100 and "16x32" or "32x32"
+  return true
+end
+
+-- hueco de colores para la skin: el que ya tiene, uno igual que haya cargado el juego, o uno libre
+function MPSkinPaleta(id)
+  local s, o = skins[id], OGSAddress[GameID]
+  if not s or not o then return nil end
+  local c, mio, libre = s.clave, nil, nil
+  for h = 15, 0, -1 do
+    local t = emu:read16(o.tags + h * (o.paso or 2))
+    if t == OGSTags[c] then mio = h elseif t == 0xFFFF and not libre then libre = h end
+  end
+  if not mio then
+    for h = 0, 15 do if emu:read16(o.tags + h * (o.paso or 2)) ~= 0xFFFF and OGSSlotHolds(h, OGSPalettes[c]) then return h end end
+    if not libre then return OGSNearestLoaded(OGSPalettes[c]) end
+    mio = libre
+    emu:write16(o.tags + mio * (o.paso or 2), OGSTags[c])
+  end
+  OGSClaimed[c], OGSUsed[c] = mio, true
+  ApplyPalette(OGSPalettes[c], mio)
+  return mio
+end
+function MPSkinVer() local t = {} for i, s in pairs(skins) do for k, p in pairs(s.tablas) do t[#t + 1] = string.format("%d:%d=%08X", i, k, p) end end return table.concat(t, " ") end
+
+-- El aleatorio de Quetzal saca los Pokemon de unas listas. Aqui se quitan los de generaciones de mas (GENERACION, opcion de la sala),
+-- y a los iniciales se les da otra lista: los que evolucionan dos veces, sin contar formas de Alola, Galar, Hisui o Paldea
+local LIMITES = {151, 251, 386, 493, 649, 721, 809, 905}
+local function ajustar()
+  local rom, max = emu.memory.cart0, GENERACION or 9
+  local EVO, FASE, DEX = 0x5A8600, 0x5D2CF0, 0x555F08                   -- 11 evoluciones de 8 bytes por especie; fase (0, 1, 2); numero nacional
+  local function dex(e) return rom:read16(DEX + 2 * e) end
+  local function forma(e) return e > 898 and dex(e) < 899 or e > 1222 and dex(e) < 906 end
+  local function gen(e)
+    if e > 898 and e < 949 then return 6 end                            -- megaevoluciones
+    if forma(e) then if e < 967 then return 7 elseif e < 986 or e > 1222 and e < 1244 then return 8 elseif e > 1243 then return 9 end end
+    for g, d in ipairs(LIMITES) do if dex(e) <= d then return g end end
+    return 9
+  end
+  local function sube(e, fase)
+    for k = 0, 10 do
+      local o = EVO + 88 * e + 8 * k
+      local a = rom:read16(o + 4)
+      if rom:read16(o) ~= 0 and a > 0 and a < 1529 and rom:read8(FASE + a) == fase and not forma(a) and gen(a) <= max and dex(a) ~= dex(e)
+        and (fase == 2 or sube(a, 2)) then return true end
+    end
+    return false
+  end
+  local t = {}
+  for i = 0, 459 do
+    local e = rom:read16(0x5D4306 + 2 * i)
+    if not forma(e) and gen(e) <= max and sube(e, 1) then t[#t + 1] = e end
+  end
+  if #t < 9 then return 0 end
+  for i = 0, 0x43F do rom:write16(0x1FFC000 + 2 * i, t[i % #t + 1]) end
+  for _, p in ipairs {0xA59C4, 0xA5A24, 0xA5AB8, 0xA5BD4, 0xA5C48, 0xA5CA0} do rom:write32(p, 0x9FFC000) end
+  if max < 9 then                                                       -- listas: todos, sin legendarios, basicos, primera y segunda evolucion, legendarios
+    for _, l in ipairs {{0x5D3A86, 0x440}, {0x5D32EA, 0x3CE}, {0x5D4306, 460}, {0x5D469E, 382}, {0x5D499A, 130}, {0x5D4A9E, 95}, {0x5D4B5C, 114}} do
+      local bien = {}
+      for i = 0, l[2] - 1 do local e = rom:read16(l[1] + 2 * i) if gen(e) <= max then bien[#bien + 1] = e end end
+      if #bien > 0 then
+        local k = 0
+        for i = 0, l[2] - 1 do if gen(rom:read16(l[1] + 2 * i)) > max then rom:write16(l[1] + 2 * i, bien[k % #bien + 1]) k = k + 1 end end
+      end
+    end
+  end
+  return #t
+end
+local puesto
+callbacks:add("frame", function() if not puesto and MPCompat.Skins then puesto = ajustar() end end)
+function MPInicialesVer() return tostring(puesto) end

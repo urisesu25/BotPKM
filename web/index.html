@@ -21,6 +21,9 @@
       <label><input type="checkbox" id="oNuz"> Nuzlocke</label>
       <label>Pokémon aleatorios
         <select id="oAzar"><option value="">No</option><option value="A">Sí, iguales para todos</option><option value="D">Sí, distintos para cada uno</option></select></label>
+      <label>Generaciones que salen al azar
+        <select id="oGen"><option value="0">Todas</option></select></label>
+      <p class="ayuda">Con Quetzal, el aleatorio se activa dentro del juego, al empezar partida nueva, y los iniciales al azar siempre evolucionan dos veces.</p>
       <div id="masAzar" hidden></div>
       <label><input type="checkbox" id="oSorteo"> Parejas por sorteo</label>
     </details>
@@ -42,20 +45,27 @@
     <p class="ayuda">No se sube a ningún sitio: se queda en tu navegador. Todos con el mismo juego (LGPika, Rojo Fuego español o Quetzal).</p>
     <div class="fila"><button id="traer" class="suave">Traer una partida guardada</button><input type="file" id="sav" accept=".sav,.srm" hidden><span id="partida"></span></div>
   </section>
+  <p class="ayuda"><button id="cambiarTeclas2" class="suave">Elegir las teclas</button></p>
   <button id="jugar" disabled>Jugar</button>
   <p id="aviso" role="status"></p>
 <footer>Emulador: <a href="https://mgba.io">mGBA</a> (licencia MPL 2.0). Mapa compartido: GBA-PK. Esta página no incluye ningún juego.</footer>
 </main>
 <main id="partidaVista" hidden>
   <div id="marco"><canvas id="pantalla" width="240" height="160"></canvas><p id="cartel" role="status" hidden></p></div>
-  <div id="barra"><span id="quien"></span><span id="red"></span><span id="nuz" hidden></span><button id="silencio" class="suave">Silenciar</button><button id="bajar" class="suave">Descargar partida</button><button id="grande" class="suave">Pantalla completa</button></div>
-  <p id="teclas">Flechas: moverse · X: botón A · Z: botón B · A: L · S: R · Intro: START · Retroceso: SELECT</p>
+  <div id="barra"><span id="quien"></span><span id="red"></span><span id="nuz" hidden></span><label class="vol">Volumen <input type="range" id="volumen" min="0" max="100" step="5"><span id="cuanto"></span></label><button id="silencio" class="suave">Silenciar</button><button id="cambiarTeclas" class="suave">Teclas</button><button id="bajar" class="suave">Descargar partida</button><button id="grande" class="suave">Pantalla completa</button></div>
+  <p id="teclas"></p>
   <div id="mando">
     <div class="cruz"><button data-k="6">▲</button><button data-k="5">◀</button><button data-k="4">▶</button><button data-k="7">▼</button></div>
     <div class="medio"><button data-k="9">L</button><button data-k="8">R</button><button data-k="2">SELECT</button><button data-k="3">START</button></div>
     <div class="ab"><button data-k="1">B</button><button data-k="0">A</button></div>
   </div>
 </main>
+<dialog id="ventanaTeclas" aria-labelledby="tituloTeclas">
+  <h2 id="tituloTeclas">Elegir las teclas</h2>
+  <p class="ayuda">Pulsa en un botón y después en la tecla que quieras. Si esa tecla ya se usaba, se intercambian.</p>
+  <div id="listaTeclas"></div>
+  <div class="fila"><button id="cerrarTeclas">Listo</button><button id="deSerie" class="suave">Volver a las de siempre</button></div>
+</dialog>
 <script src="nucleo.js"></script>
 <script type="module" src="juego.js"></script>
 </body>

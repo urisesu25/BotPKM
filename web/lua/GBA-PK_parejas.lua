@@ -3639,7 +3639,7 @@ MPCompat.Anchors = {
 
 MPCompat.Profiles = {
 	--QUETZAL>
-	["1C9319D6"] = {name = "Pokemon Quetzal Alpha 9 v1 (espanol)", base = "BPEE", size = 33554432, nobattle = true, colores = true, posicion = 0x470,
+	["1C9319D6"] = {name = "Pokemon Quetzal Alpha 9 v1 (espanol)", base = "BPEE", size = 33554432, nobattle = true, colores = true, skins = true, posicion = 0x470,
 		mon = {size = 104},
 		set = {
 			gAddress = {
@@ -5260,6 +5260,7 @@ function MPCompat.ApplyProfile(gid)
 	if p.specials then MPSpecialMap = p.specials end
 	MPNoBattle = p.nobattle and true or false
 	if p.colores then MPCompat.OtrosColores = true end
+	MPCompat.Skins = p.skins
 	MPCompat.PosEnPartida = p.posicion
 	MPPatchMap = p.patches
 	--a hack with addresses / a layout / patches of its own has a battle engine of its own: the CRC of the ROM names it
@@ -11454,6 +11455,10 @@ function GetPosition()
 		end
 	end
 
+	if MPCompat.Skins then --the skins have other image tables: on foot, bike or surfing by PlayerAvatar.flags
+		local f = emu:read8(gAddress[GameID].gPlayerAvatar)
+		PositionData.SpriteType = (f & 8) ~= 0 and 2 or (f & 2) ~= 0 and 1 or (f & 4) ~= 0 and 5 or 0
+	end
 	-- Gets sprite and Direction
 	if SpritesTable then
 		if SpritesTable[PositionData.SpriteType] then
@@ -11528,8 +11533,8 @@ function GetPosition()
 	PositionData.CurrentCameraY = emu:read8(gAddress[GameID].gCameraY)
 	PositionData.CameraXPos = (CameraMax - PositionData.CurrentCameraX) % 16
 	PositionData.CameraYPos = (CameraMax - PositionData.CurrentCameraY) % 16
-	local bord_x = ROMCARD:read32(gAddress[GameID].gMapBorderX)
-	local bord_y = ROMCARD:read32(gAddress[GameID].gMapBorderY)
+	local bord_x = emu:read32(gAddress[GameID].gMapBorderX)
+	local bord_y = emu:read32(gAddress[GameID].gMapBorderY)
 	if bord_x > 9999 then bord_x = 9999 end
 	if bord_y > 9999 then bord_y = 9999 end
 	local TooBusyByte = emu:read8(gAddress[GameID].gLockControls)
@@ -11553,8 +11558,8 @@ function GetPosition()
 		PositionData.UseMapPos = false
 	end
 
-	MapConnectionTable = ROMCARD:read32(gAddress[GameID].gMapConnections)
-	MapConnections = ROMCARD:read8(gAddress[GameID].gMapConnectionsAmount)
+	MapConnectionTable = emu:read32(gAddress[GameID].gMapConnections)
+	MapConnections = MPInRom(gAddress[GameID].gMapConnectionsAmount) and emu:read8(gAddress[GameID].gMapConnectionsAmount) or 0 --a map without connections has no table
 	PositionData.Connections = {
 		MapConnectAmount = MapConnections
 	}
@@ -14735,7 +14740,7 @@ end
 function CreatePlayer(id, tileset)
 	if drawplayertable[id] then
 		for _, item in ipairs(drawplayertable[id]) do
-			createChars(tileset, item.AnimationTable, item.Animation)
+			if not (MPSkinDibujo and MPSkinDibujo(id, tileset, item)) then createChars(tileset, item.AnimationTable, item.Animation) end
 		end
 	end
 end
@@ -15918,7 +15923,7 @@ function DrawPlayerRaw(id, FinalMapX, FinalMapY, SpriteType, Direction, Animatio
 
 	--use palette of sprite if enabled
 	if OwnGameSprites and RealID and RealID < 9999 and SpriteType ~= 6 and not PositionData.Underwater and not PaletteOpt then
-		local ogsSlot = OGSGetSlot(RealID)
+		local ogsSlot = MPSkinPaleta and MPSkinPaleta(RealID) or OGSGetSlot(RealID)
 		if ogsSlot then Palette = ogsSlot end
 	end
 	OGSBottom[id] = ((FinalMapY >= 192) and (FinalMapY - 256) or FinalMapY) + 32
@@ -15929,6 +15934,7 @@ function DrawPlayerRaw(id, FinalMapX, FinalMapY, SpriteType, Direction, Animatio
 	end
 	local ConstructSprite = (Palette * 4096) + (Priority * 1024) + Bank
 	local ConstructSprite2 = ConstructSprite + 16
+	if MPCompat.Skins and SpriteType == 2 then ConstructSprite2 = (OGSUseSlot("E_B", Palette) * 4096) + (Priority * 1024) + Bank + 16 end --the mount has the colors of the original game
 	local ConstructSprite3 = (Palette * 4096) + (1 * 1024) + Bank + 32
 	local ConstructSprite4 = (Palette * 4096) + (Priority * 1024) + Bank + 32
 	local ConstructSprite5 = (Palette2 * 4096) + (Priority * 1024) + Bank + 16

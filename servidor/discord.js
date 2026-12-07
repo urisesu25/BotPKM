@@ -1,5 +1,5 @@
 // El bot de Discord: /sala crea una sala con sus opciones y da el enlace. Discord llama aqui; no hay ningun programa encendido.
-import {AZAR, leerCodigo, nuevoCodigo, reglasAzar} from '../web/opciones.js'
+import {AZAR, CON_GEN, leerCodigo, nuevoCodigo, reglasAzar} from '../web/opciones.js'
 const JSONR = d => new Response(JSON.stringify(d), {headers: {'content-type': 'application/json'}})
 const bytes = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16))
 export const COMANDO = {
@@ -8,6 +8,7 @@ export const COMANDO = {
     {type: 3, name: 'equipos', description: 'Cómo se hacen las parejas', choices: [{name: 'Cada uno elige sitio', value: 'elegir'}, {name: 'Por sorteo', value: 'sorteo'}]},
     {type: 5, name: 'nuzlocke', description: 'El Pokémon que cae no vuelve, y solo una captura por zona'},
     {type: 3, name: 'aleatorio', description: 'Pokémon salvajes y de entrenadores cambiados al azar', choices: [{name: 'Sí, iguales para todos', value: 'A'}, {name: 'Sí, distintos para cada uno', value: 'D'}]},
+    {type: 4, name: 'generacion', description: 'Hasta qué generación salen Pokémon al azar (también en el aleatorio de Quetzal)', choices: CON_GEN.map(g => ({name: 'Hasta la ' + g + '.ª', value: g}))},
     // lo demas solo cuenta con aleatorio
     ...AZAR.map(x => ({type: 5, name: x.bot, description: x.nombre + (x.rf ? ' (Rojo Fuego)' : '') + (x.si ? '. Ya viene puesto' : '')})),
   ],
@@ -53,8 +54,9 @@ export async function discord(q, env, origen) {
   if (i.type !== 2 || i.data.name !== 'sala') return JSONR({type: 4, data: {content: 'No conozco esa orden.', flags: 64}})
   const o = Object.fromEntries((i.data.options || []).map(x => [x.name, x.value])), quetzal = o.juego === 'Quetzal'
   const azar = !quetzal && {A: 'A', D: 'D'}[o.aleatorio] || ''
-  const codigo = nuevoCodigo(azar, x => o[x.bot] ?? x.si, o.nuzlocke && !quetzal, o.equipos === 'sorteo')
+  const codigo = nuevoCodigo(azar, x => o[x.bot] ?? x.si, o.nuzlocke && !quetzal, o.equipos === 'sorteo', azar || quetzal ? o.generacion || 0 : 0)
   const reglas = [o.equipos === 'sorteo' ? 'Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».' : 'Cada uno elige su sitio: 1 y 2 son pareja, 3 y 4 son pareja.']
+  if (quetzal) reglas.push('Si activáis el aleatorio del juego: los iniciales evolucionan dos veces' + (o.generacion ? ', y solo salen Pokémon hasta la ' + o.generacion + '.ª generación.' : '.'))
   if (quetzal && (o.nuzlocke || o.aleatorio)) reglas.push('En Quetzal, el Nuzlocke y el modo aleatorio se activan dentro del propio juego, al empezar una partida nueva. Poned todos lo mismo.')
   else {
     if (o.nuzlocke) reglas.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')

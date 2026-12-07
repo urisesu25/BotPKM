@@ -3,6 +3,7 @@ pcall(dofile, AQUI .. "letras.lua")
 dofile(AQUI .. "GBA-PK_parejas.lua")
 dofile(AQUI .. "parejas.lua")
 dofile(AQUI .. "datos.lua")
+if WEB then dofile(AQUI .. "quetzal.lua") end
 do local f, e = loadfile(AQUI .. "extra.lua") if f then f() elseif not e:find("cannot open") then error(e) end end      -- (opcional, para pruebas)
 
 local n, libre, proximo, intentos = 0, 0, 0, 0

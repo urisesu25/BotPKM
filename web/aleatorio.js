@@ -7,9 +7,9 @@ const FIJOS = [[143, 0x160D2E, 0x160D34, 0x1680DD, 0x1680E3], [143, 0x1681E9, 0x
   [123, 0x16CCE0, 0x16CD4D], [137, 0x16CCF0, 0x16CD58], [138, 0x16E702, 0x16E7F3, 0x16E7F7, 0x16E802], [140, 0x16E740, 0x16E838, 0x16E83C, 0x16E847], [142, 0x16E77E, 0x16E87D, 0x16E881, 0x16E88C],
   [106, 0x16ECA4, 0x16ECAB], [107, 0x16ECEA, 0x16ECF1], [129, 0x16F85B, 0x16F85E, 0x16F920]]
 const JUEGOS = {
-  LGPIKA: {salvajes: 0x736860, entrenadores: 0x23EAC8, nentr: 743, especies: 0xA02B50, nesp: 978, evoluciones: 0xAA19D0, ataques: 0x900000, aprende: 0xA09744, mts: 0x45A80C, objetos: 0x3DB028, textos: 0x904000, mapas: 0x3526A8, visibles: true, quienmt: 0xA9F374},
+  LGPIKA: {salvajes: 0x736860, entrenadores: 0x23EAC8, nentr: 743, especies: 0xA02B50, nesp: 978, evoluciones: 0xAA19D0, ataques: 0x900000, aprende: 0xA09744, mts: 0x45A80C, objetos: 0x3DB028, textos: 0x904000, mapas: 0x3526A8, visibles: true, dex: 0xA9E40A, quienmt: 0xA9F374},
   ROJOFUEGO: {salvajes: 0x3C53A8, entrenadores: 0x23A234, nentr: 743, especies: 0x24FF4C, nombres: 0x24164C, mapas: 0x34DE70, quienmt: 0x24E390, cambios: 0x268754, fijos: FIJOS, nesp: 412, evoluciones: 0x254F1C, ataques: 0x24C3C0, aprende: 0x258F7C, mts: 0x454E84, objetos: 0x3D4F50, textos: 0x47EF78,
-    iniciales: [{o: 0x169C49, s: 1, texto: 0x18E583, rival: 327}, {o: 0x169E16, s: 7, texto: 0x18E51C, rival: 326}, {o: 0x169E4C, s: 4, texto: 0x18E4AD, rival: 328}]},
+    dex: 0x24D7B4, iniciales: [{o: 0x169C49, s: 1, texto: 0x18E583, rival: 327}, {o: 0x169E16, s: 7, texto: 0x18E51C, rival: 326}, {o: 0x169E4C, s: 4, texto: 0x18E4AD, rival: 328}]},
 }
 const HISTORIA = new Set([144, 145, 146, 150, 151])                 // los que esperan en su sitio: no se tocan
 const tramos = (...l) => l.flatMap(([a, b]) => Array.from({length: b - a + 1}, (_, i) => a + i))
@@ -18,6 +18,7 @@ const CLASICOS = tramos([144, 146], [150, 151], [243, 245], [249, 251], [401, 41
 const LEGENDARIOS = new Set([...CLASICOS, ...tramos([508, 508], [533, 547], [609, 609], [684, 684], [691, 701], [769, 773], [825, 826], [838, 854], [863, 867], [880, 885], [888, 889], [960, 963], [980, 983], [986, 987])])
 // Formas de evolucionar que se pueden hacer jugando: amistad, nivel y piedras (ni intercambio ni belleza)
 const SOLO = new Set([1, 4, 7, 8, 9, 10, 11, 12, 13])
+import {generacion} from './opciones.js'
 export function cual(rom) {
   const c = String.fromCharCode(...rom.subarray(0xAC, 0xB0))
   if (c === 'BPEE') return 'QUETZAL'
@@ -78,8 +79,10 @@ export function aleatorio(original, clave, op = {}) {
   }
   const vistos = G.visibles ? objetos(v, rom, G.mapas) : []            // LGPika: los que se ven andando por la hierba
 
-  const todas = new Set()
-  const apunta = s => { if (s && s < 1300 && fuerza(s) > 150 && (legendarios || !LEGENDARIOS.has(s))) todas.add(s) }
+  // con limite de generacion: las formas nuevas de Pokemon antiguos (Alola, Galar) son de la 7.ª en adelante
+  const gen = s => { const d = u16(G.dex + 2 * s); return s > 411 && d < 387 ? Math.max(7, generacion(d)) : generacion(d) }, vale = s => !op.gen || gen(s) <= op.gen
+  const todas = new Set(), fuera = new Set()
+  const apunta = s => { if (s && s < 1300 && fuerza(s) > 150 && (legendarios || !LEGENDARIOS.has(s))) (vale(s) ? todas : fuera).add(s) }
   if (legendarios) CLASICOS.forEach(apunta)
   if (op.nuevo && G.nesp === 412) for (let s = 1; s < 412; s++) if ((s < 252 || s > 276) && s !== 201) apunta(s)
   zonas.flat().forEach(o => apunta(u16(o)))
@@ -87,12 +90,12 @@ export function aleatorio(original, clave, op = {}) {
   vistos.forEach(x => apunta(x.especie))
   const lista = [...todas].sort((a, b) => a - b)
   const parecida = (s, de = lista) => {
-    if (!todas.has(s) && !LEGENDARIOS.has(s)) return s
+    if (!todas.has(s) && !fuera.has(s) && !LEGENDARIOS.has(s)) return s
     const f = fuerza(s)
     for (let m = .08; ; m += .04) { const c = de.filter(x => Math.abs(fuerza(x) - f) <= f * m); if (c.length >= Math.min(10, de.length)) return c[azar(c.length)] }
   }
 
-  const nuevo = (s, total, de = lista) => !total ? parecida(s, de) : todas.has(s) || LEGENDARIOS.has(s) ? de[azar(de.length)] : s
+  const nuevo = (s, total, de = lista) => !total ? parecida(s, de) : todas.has(s) || fuera.has(s) || LEGENDARIOS.has(s) ? de[azar(de.length)] : s
   const fin = s => { for (let k = 0, e; k < 3 && (e = evos(s).filter(x => todas.has(x))).length; k++) s = e[azar(e.length)]; return s }
   const hecho = new Set()
   for (const z of zonas) {
@@ -149,7 +152,7 @@ export function aleatorio(original, clave, op = {}) {
     let bolsa = null
     if (dosEvo) {
       const hijos = new Set(); for (let s = 1; s < 412; s++) for (let k = 0; k < 5; k++) hijos.add(u16(G.evoluciones + 40 * s + 8 * k + 4))
-      bolsa = []; for (let s = 1; s < 412; s++) if (!hijos.has(s) && fuerza(s) >= 240 && evos(s).some(e => evos(e).length)) bolsa.push(s)
+      bolsa = []; for (let s = 1; s < 412; s++) if (!hijos.has(s) && fuerza(s) >= 240 && vale(s) && evos(s).some(e => vale(e) && evos(e).some(vale))) bolsa.push(s)
     }
     for (const x of I) { let n; do n = bolsa ? bolsa[azar(bolsa.length)] : parecida(x.s); while ([...toca.values()].includes(n)); toca.set(x.s, n) }
     for (const x of I) {
