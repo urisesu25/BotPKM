@@ -102,7 +102,7 @@ function pintarGen() {
   $('genQuetzal').hidden = tipo !== 'QUETZAL'
   $('gen').value = gen(); $('gen').disabled = !puesto || !!alguien
   $('genAyuda').textContent = !puesto ? 'Para elegirlo, entra en la sala y siéntate en un sitio.' : alguien ? 'No se puede cambiar mientras alguien de la sala está jugando (' + alguien.nombre + ').'
-    : 'Vale para todos los de la sala. Cuenta cuando activáis el modo aleatorio de Quetzal al empezar una partida nueva.'
+    : 'Vale para todos los de la sala. Para que salgan así, activad el modo aleatorio de Quetzal al empezar una partida nueva. Tampoco evolucionan a Pokémon de generaciones que no estén.'
 }
 for (let g = 9; g; g--) $('gen').add(new Option(g === 9 ? 'de todas las generaciones (1.ª a 9.ª)' : g === 1 ? 'solo de la 1.ª generación' : 'de la 1.ª a la ' + g + '.ª generación', g))
 $('gen').onchange = () => ws.send(JSON.stringify({t: 'gen', gen: +$('gen').value}))

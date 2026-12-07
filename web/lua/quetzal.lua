@@ -94,7 +94,8 @@ function MPSkinVer() local t = {} for i, s in pairs(skins) do for k, p in pairs(
 
 -- El aleatorio de Quetzal saca los Pokemon de unas listas. Aqui se quitan los de generaciones de mas (GENERACION, opcion de la sala),
 -- y a los iniciales se les da otra lista: los que evolucionan dos veces, sin contar formas de Alola, Galar, Hisui o Paldea
-local LIMITES = {151, 251, 386, 493, 649, 721, 809, 905}
+-- Tampoco evolucionan a uno de una generacion de mas. Quetzal trae ya tres iniciales de la 10: no salen nunca
+local LIMITES = {151, 251, 386, 493, 649, 721, 809, 905, 1025}
 local function ajustar()
   local rom, max = emu.memory.cart0, GENERACION or 9
   local EVO, FASE, DEX = 0x5A8600, 0x5D2CF0, 0x555F08                   -- 11 evoluciones de 8 bytes por especie; fase (0, 1, 2); numero nacional
@@ -102,9 +103,10 @@ local function ajustar()
   local function forma(e) return e > 898 and dex(e) < 899 or e > 1222 and dex(e) < 906 end
   local function gen(e)
     if e > 898 and e < 949 then return 6 end                            -- megaevoluciones
+    if e > 1380 and e < 1469 then return 8 end                          -- Alcremie de colores y Gigamax
     if forma(e) then if e < 967 then return 7 elseif e < 986 or e > 1222 and e < 1244 then return 8 elseif e > 1243 then return 9 end end
     for g, d in ipairs(LIMITES) do if dex(e) <= d then return g end end
-    return 9
+    return 10
   end
   local function sube(e, fase)
     for k = 0, 10 do
@@ -123,13 +125,22 @@ local function ajustar()
   if #t < 9 then return 0 end
   for i = 0, 0x43F do rom:write16(0x1FFC000 + 2 * i, t[i % #t + 1]) end
   for _, p in ipairs {0xA59C4, 0xA5A24, 0xA5AB8, 0xA5BD4, 0xA5C48, 0xA5CA0} do rom:write32(p, 0x9FFC000) end
-  if max < 9 then                                                       -- listas: todos, sin legendarios, basicos, primera y segunda evolucion, legendarios
-    for _, l in ipairs {{0x5D3A86, 0x440}, {0x5D32EA, 0x3CE}, {0x5D4306, 460}, {0x5D469E, 382}, {0x5D499A, 130}, {0x5D4A9E, 95}, {0x5D4B5C, 114}} do
-      local bien = {}
-      for i = 0, l[2] - 1 do local e = rom:read16(l[1] + 2 * i) if gen(e) <= max then bien[#bien + 1] = e end end
-      if #bien > 0 then
-        local k = 0
-        for i = 0, l[2] - 1 do if gen(rom:read16(l[1] + 2 * i)) > max then rom:write16(l[1] + 2 * i, bien[k % #bien + 1]) k = k + 1 end end
+  -- listas: segunda evolucion, todos, sin legendarios, basicos, primera evolucion, megas, legendarios
+  local finales
+  for _, l in ipairs {{0x5D499A, 130}, {0x5D3A86, 0x440}, {0x5D32EA, 0x3CE}, {0x5D4306, 460}, {0x5D469E, 382}, {0x5D4A9E, 95}, {0x5D4B5C, 114}} do
+    local bien, k = {}, 0
+    for i = 0, l[2] - 1 do local e = rom:read16(l[1] + 2 * i) if gen(e) <= max then bien[#bien + 1] = e end end
+    finales = finales or bien
+    if #bien == 0 then bien = finales end                               -- antes de la 6 no hay megas
+    for i = 0, l[2] - 1 do if gen(rom:read16(l[1] + 2 * i)) > max then rom:write16(l[1] + 2 * i, bien[k % #bien + 1]) k = k + 1 end end
+  end
+  if max < 9 then
+    for e = 1, 1528 do                                                  -- evoluciones que cruzan el limite (tambien las de bebe, para los huevos)
+      local dentro = gen(e) <= max
+      for k = 0, 10 do
+        local o = EVO + 88 * e + 8 * k
+        local a = rom:read16(o + 4)
+        if rom:read16(o) ~= 0 and a > 0 and a < 1529 and (gen(a) <= max) ~= dentro then rom:write32(o, 0) rom:write32(o + 4, 0) end
       end
     end
   end
