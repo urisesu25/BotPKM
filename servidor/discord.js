@@ -7,7 +7,7 @@ export const COMANDO = {
     {type: 3, name: 'juego', description: 'El juego que vais a usar (cada uno con el suyo, de su ordenador)', required: true, choices: ['LGPika', 'Rojo Fuego', 'Quetzal'].map(x => ({name: x, value: x}))},
     {type: 3, name: 'equipos', description: 'Cómo se hacen las parejas', choices: [{name: 'Cada uno elige sitio', value: 'elegir'}, {name: 'Por sorteo', value: 'sorteo'}]},
     {type: 5, name: 'nuzlocke', description: 'El Pokémon que cae no vuelve, y solo una captura por zona'},
-    {type: 5, name: 'aleatorio', description: 'Pokémon salvajes y de entrenadores cambiados al azar'},
+    {type: 3, name: 'aleatorio', description: 'Pokémon salvajes y de entrenadores cambiados al azar', choices: [{name: 'Sí, iguales para todos', value: 'A'}, {name: 'Sí, distintos para cada uno', value: 'D'}]},
   ],
 }
 const api = async (env, metodo, ruta, datos) => {
@@ -51,13 +51,13 @@ export async function discord(q, env, origen) {
   if (i.type !== 2 || i.data.name !== 'sala') return JSONR({type: 4, data: {content: 'No conozco esa orden.', flags: 64}})
   const o = Object.fromEntries((i.data.options || []).map(x => [x.name, x.value])), quetzal = o.juego === 'Quetzal'
   const r = crypto.getRandomValues(new Uint8Array(6))
-  const modo = (o.aleatorio && !quetzal ? 'A' : '') + (o.nuzlocke && !quetzal ? 'N' : '') + (o.equipos === 'sorteo' ? 'S' : '')
+  const modo = (!quetzal && {A: 'A', D: 'D'}[o.aleatorio] || '') + (o.nuzlocke && !quetzal ? 'N' : '') + (o.equipos === 'sorteo' ? 'S' : '')
   const codigo = (modo || 'PIKA') + '-' + [...r].map(x => LETRAS[x % 32]).join('')
   const reglas = [o.equipos === 'sorteo' ? 'Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».' : 'Cada uno elige su sitio: 1 y 2 son pareja, 3 y 4 son pareja.']
   if (quetzal && (o.nuzlocke || o.aleatorio)) reglas.push('En Quetzal, el Nuzlocke y el modo aleatorio se activan dentro del propio juego, al empezar una partida nueva. Poned todos lo mismo.')
   else {
     if (o.nuzlocke) reglas.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
-    if (o.aleatorio) reglas.push('Aleatorio: Pokémon cambiados al azar, los mismos para todos los de la sala.')
+    if (o.aleatorio) reglas.push(o.aleatorio === 'D' ? 'Aleatorio: cada jugador tiene sus propios Pokémon cambiados.' : 'Aleatorio: Pokémon cambiados al azar, los mismos para todos los de la sala.')
   }
   return JSONR({type: 4, data: {
     allowed_mentions: {parse: []},

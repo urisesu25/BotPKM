@@ -1,4 +1,5 @@
 import {aleatorio, cual} from './aleatorio.js'
+import {Red, Presentes} from './red.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
@@ -16,8 +17,8 @@ const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('rea
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 
 // ------------------------------------------------------------------ sala
-// El codigo lleva las opciones delante: A aleatorio, N nuzlocke, S parejas por sorteo (por ejemplo, AN-K3F9QX)
-const opciones = c => { const m = /^(A?)(N?)(S?)-/.exec(c); return {azar: !!m?.[1], nuz: !!m?.[2], sorteo: !!m?.[3]} }
+// El codigo lleva las opciones delante: A aleatorio igual para todos, D aleatorio distinto para cada uno, N nuzlocke, S parejas por sorteo (por ejemplo, AN-K3F9QX)
+const opciones = c => { const m = /^([AD]?)(N?)(S?)-/.exec(c); return {azar: !!m?.[1], distinto: m?.[1] === 'D', nuz: !!m?.[2], sorteo: !!m?.[3]} }
 let op = opciones('')
 let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []
 let llave = sessionStorage.llave || (sessionStorage.llave = hex(crypto.getRandomValues(new Uint8Array(12))))
@@ -25,33 +26,32 @@ try { $('nombre').value = localStorage['nombre' + perfil] || '' } catch {}
 function conectar() {
   const w = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/sala?codigo=' + encodeURIComponent(codigo))
   w.binaryType = 'arraybuffer'
-  w.onopen = () => { visto = Date.now(); $('dentro').hidden = false; decir(''); if (puesto) sentar(puesto) }
+  w.onopen = () => { visto = Date.now(); $('dentro').hidden = false; decir(''); if (puesto) sentar(puesto); red.repetir() }
   w.onmessage = ({data}) => {
-    if (typeof data !== 'string') { if (M && jugando) { const b = new Uint8Array(data); for (let p = 0; p + 4 <= b.length;) { const f = p + 4 + (b[p + 1] | b[p + 2] << 8 | b[p + 3] << 16); entrada.push([b[p], b.subarray(p + 4, f)]); p = f } tic() } return }
+    if (typeof data !== 'string') { if (M && jugando) { red.recibir(new Uint8Array(data), performance.now()); tic() } return }
     visto = Date.now()
     if (data === 'pong') return
     const m = JSON.parse(data)
-    if (m.t === 'estado') { jugadores = m.jugadores; pintar() }
+    if (m.t === 'estado') { jugadores = m.jugadores; corte = 0; pintar() }
     else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el sitio ' + m.puesto + ', en el equipo ' + (m.puesto < 3 ? 'rojo.' : 'azul.')); pintar(); if (jugando) w.send('{"t":"jugando"}') }
     else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
   }
   w.onclose = e => {
     if (ws !== w) return
-    presentes('')
-    if (e.code === 4003) { decir('Has abierto la partida en otra ventana.'); $('red').textContent = 'Abierta en otra ventana'; return }
+    corte ||= Date.now()
+    if (e.code === 4003) { corte = 1; decir('Has abierto la partida en otra ventana.'); $('red').textContent = 'Abierta en otra ventana'; return }
     $('red').textContent = 'Reconectando…'; if (!jugando) decir('No consigo entrar en la sala. Sigo probando…')
     setTimeout(() => { if (ws === w) conectar() }, 1500)
   }
 }
 // Los mensajes se juntan en paquetes: pocos y grandes en el mapa, mas seguidos en combate
-let salida = [], largo = 0, ultimo = 0, visto = 0
-function enviar(para, d) { const c = new Uint8Array(d.length + 4); c[0] = para; c[1] = d.length; c[2] = d.length >> 8; c[3] = d.length >> 16; c.set(d, 4); salida.push(c); largo += c.length }
+let visto = 0, corte = 0                                       // corte: desde cuando no hay conexion con la sala
+const vez = crypto.getRandomValues(new Uint32Array(1))[0] || 1, gente = new Presentes()
+const red = new Red(vez, (de, d) => entrada.push([de, d]))
 function echar() {
-  const ya = performance.now()
-  if (!salida.length || ya - ultimo < (lucha ? 30 : 90)) return
-  ultimo = ya
-  if (ws?.readyState === 1) { const b = new Uint8Array(largo); let o = 0; for (const c of salida) { b.set(c, o); o += c.length } ws.send(b) }
-  salida = []; largo = 0
+  if (ws?.readyState !== 1 || corte) return
+  const b = red.echar(performance.now(), lucha ? 30 : 90)
+  if (b) ws.send(b)
 }
 setInterval(() => {                                          // si el servidor no contesta en un rato, se vuelve a conectar
   if (ws?.readyState !== 1) return
@@ -63,7 +63,7 @@ function entrar(c) {
   if (!/^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/.test(c)) { decir('Ese código no vale. Son letras y números, como PIKA-7K2M9Q.'); return }
   $('codigo').value = codigo = c; op = opciones(c); verOpciones(); if (rom) mirarPartida()
   if (ws) { const v = ws; ws = null; v.close() }
-  puesto = 0; salida = []; largo = 0
+  puesto = 0
   const u = new URL(location); u.searchParams.set('sala', c); history.replaceState(null, '', u)
   conectar()
 }
@@ -71,10 +71,17 @@ const sentar = n => {
   nombre = $('nombre').value.replace(/[^A-Za-z0-9]/g, '')
   if (!nombre) { decir('Primero escribe tu nombre (letras y números).'); $('nombre').focus(); return }
   try { localStorage['nombre' + perfil] = nombre } catch {}
-  decir(''); ws.send(JSON.stringify({t: 'sentarse', puesto: n, nombre, llave}))
+  decir(''); ws.send(JSON.stringify({t: 'sentarse', puesto: n, nombre, llave, vez}))
 }
 let ultimos = null
-function presentes(t) { if (M && jugando && t !== ultimos) { ultimos = t; lua(`_presentes("${t}")`) } }
+function presentes() {                                       // dice a los guiones quien esta. Un corte corto (12 s) no cuenta
+  if (!M || !jugando) return
+  const sinSala = corte && Date.now() - corte > 12000, {todos, nuevos} = corte && !sinSala ? {todos: ultimos, nuevos: []} : gente.mirar(sinSala ? {} : jugadores, puesto, Date.now(), red)
+  if (todos === null || (todos === ultimos && !nuevos.length)) return
+  if (nuevos.length) lua(`_presentes("${[...todos].filter(n => !nuevos.includes(+n)).join('')}")`)
+  ultimos = todos; lua(`_presentes("${todos}")`)
+}
+setInterval(presentes, 1000)
 function pintar() {
   for (const b of document.querySelectorAll('[data-p]')) {
     const j = jugadores[b.dataset.p]
@@ -85,7 +92,7 @@ function pintar() {
   const sentados = Object.values(jugadores).filter(j => j.conectado)
   $('apuntar').hidden = !op.sorteo || !!puesto; $('sortear').hidden = !op.sorteo || !puesto
   $('sortear').disabled = sentados.length < 2 || sentados.some(j => j.jugando)
-  presentes(Object.keys(jugadores).filter(n => jugadores[n].jugando && +n !== puesto).join(''))
+  presentes()
   $('quien').textContent = 'Sala ' + codigo
   $('red').textContent = Object.keys(jugadores).filter(n => jugadores[n].jugando).map(n => jugadores[n].nombre).join(', ')
   listo()
@@ -95,7 +102,7 @@ $('entrar').onclick = () => entrar($('codigo').value)
 $('codigo').onkeydown = e => { if (e.key === 'Enter') entrar($('codigo').value) }
 $('crear').onclick = () => {
   const l = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6))
-  entrar((($('oAzar').checked ? 'A' : '') + ($('oNuz').checked ? 'N' : '') + ($('oSorteo').checked ? 'S' : '') || 'PIKA') + '-' + [...r].map(x => l[x % l.length]).join(''))
+  entrar(($('oAzar').value + ($('oNuz').checked ? 'N' : '') + ($('oSorteo').checked ? 'S' : '') || 'PIKA') + '-' + [...r].map(x => l[x % l.length]).join(''))
 }
 $('copiar').onclick = async () => {
   const u = new URL(location); u.searchParams.delete('perfil')
@@ -107,7 +114,7 @@ $('apuntar').onclick = () => sentar(0)
 $('sortear').onclick = () => ws.send('{"t":"sortear"}')
 function verOpciones() {
   const l = []
-  if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, igual para todos los de la sala.')
+  if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates por parejas salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
   if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
   if (op.sorteo) l.push('Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
@@ -117,6 +124,12 @@ function verOpciones() {
 
 // ------------------------------------------------------------------ juego y partida guardada
 let rom, sello, sav, tipo, cajon = ''                          // cajon: nombre con el que se guarda la partida
+async function miAzar() {                                    // la clave de su mundo: sala y nombre la primera vez, y ya no cambia aunque cambie de nombre
+  const k = 'azar' + cajon
+  let c = await leer(k)
+  if (!c) await guardar(k, c = codigo + '/' + $('nombre').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())
+  return c
+}
 async function mirarPartida() {
   const c = cajon = sello + (op.azar || op.nuz ? '-' + codigo : ''), s = await leer('sav' + c)
   if (c !== cajon) return
@@ -188,14 +201,14 @@ $('jugar').onclick = async () => {
     son = new AudioWorkletNode(ctx, 'sonido', {outputChannelCount: [2]}); son.connect(ctx.destination)
   } catch (e) { console.warn('sin sonido', e) }
   try {
-    M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: enviar})
+    M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: (para, d) => red.enviar(para, d)})
     await Promise.all(LUAS.map(async f => { const r = await fetch('lua/' + f + '.lua'); if (!r.ok) throw Error(f); M.FS.writeFile(f + '.lua', new Uint8Array(await r.arrayBuffer())) }))
-    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', juego = op.azar && reglas ? aleatorio(rom, codigo) : rom
+    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave) : rom
     if (op.nuz && reglas) { const l = await leer('nuz' + cajon); if (l) M.FS.writeFile('nuzlocke.txt', l); $('nuz').hidden = false }
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
-    lua(`NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    lua(`NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
   lienzo = $('pantalla').getContext('2d'); img = lienzo.createImageData(240, 160)

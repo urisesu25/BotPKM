@@ -38,12 +38,12 @@ export class Sala extends DurableObject {
   }
   jugadores() {
     const j = {}
-    for (const n in this.puestos) { const p = this.puestos[n]; j[n] = {nombre: p.nombre, jugando: p.jugando, conectado: !!p.ws} }
+    for (const n in this.puestos) { const p = this.puestos[n]; j[n] = {nombre: p.nombre, jugando: p.jugando, conectado: !!p.ws, vez: p.vez} }
     return j
   }
   texto() { return JSON.stringify({t: 'estado', jugadores: this.jugadores()}) }
   estado() { const t = this.texto(); for (const w of this.ctx.getWebSockets()) try { w.send(t) } catch {} }
-  apunta(n) { const {ws, nombre, llave, jugando} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando}) }
+  apunta(n) { const {ws, nombre, llave, jugando, vez} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando, vez}) }
   mio(ws) { for (const n in this.puestos) if (this.puestos[n].ws === ws) return +n; return 0 }
   webSocketMessage(ws, d) {
     const yo = this.mio(ws)
@@ -76,7 +76,7 @@ export class Sala extends DurableObject {
       if (yo && yo !== n) delete this.puestos[yo]
       let nombre = limpio(m.nombre) || 'JUGADOR' + n
       for (const k in this.puestos) if (+k !== n && this.puestos[k].nombre.toLowerCase() === nombre.toLowerCase()) nombre = nombre.slice(0, 8) + n
-      this.puestos[n] = {ws, nombre, llave, jugando: false}
+      this.puestos[n] = {ws, nombre, llave, jugando: false, vez: m.vez >>> 0}
       this.apunta(n)
       ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre}))
     } else if (m.t === 'jugando' && yo) { this.puestos[yo].jugando = true; this.apunta(yo) }

@@ -2,7 +2,8 @@
 // Solo usa especies que el propio juego ya hace aparecer, y cada una se cambia por otra de fuerza parecida.
 const JUEGOS = {
   LGPIKA: {salvajes: 0x736860, entrenadores: 0x23EAC8, nentr: 743, especies: 0xA02B50, mapas: 0x3526A8},
-  ROJOFUEGO: {salvajes: 0x3C53A8, entrenadores: 0x23A234, nentr: 743, especies: 0x24FF4C, iniciales: [[0x169C49, 1], [0x169E16, 7], [0x169E4C, 4]]},
+  ROJOFUEGO: {salvajes: 0x3C53A8, entrenadores: 0x23A234, nentr: 743, especies: 0x24FF4C, nombres: 0x24164C,
+    iniciales: [{o: 0x169C49, s: 1, texto: 0x18E583, rival: 327}, {o: 0x169E16, s: 7, texto: 0x18E51C, rival: 326}, {o: 0x169E4C, s: 4, texto: 0x18E4AD, rival: 328}]},
 }
 const LEGENDARIOS = new Set([144, 145, 146, 150, 151])
 export function cual(rom) {
@@ -99,14 +100,23 @@ export function aleatorio(original, clave) {
     guion.set(x.guion, s)
     w16(x.guion + 20, s); w16(x.guion + 27, grito.get(s)); rom[x.objeto + 1] = dibujo.get(s)
   }
-  for (const [o, s] of G.iniciales || []) if (rom[o] === 0x16 && u16(o + 1) === 0x4002 && u16(o + 3) === s) {
-    const usados = G.iniciales.map(([p]) => p !== o && u16(p + 3))
-    let n
-    do n = parecida(s); while (usados.includes(n))
-    w16(o + 3, n)
+  const I = G.iniciales
+  if (I?.every(x => rom[x.o] === 0x16 && u16(x.o + 1) === 0x4002 && u16(x.o + 3) === x.s)) {
+    const nuevo = new Map()                                         // tres iniciales distintos; el rival coge el de la bola que le toca
+    for (const x of I) { let n; do n = parecida(x.s); while ([...nuevo.values()].includes(n)); nuevo.set(x.s, n) }
+    for (const x of I) {
+      const n = nuevo.get(x.s), p = u32(G.entrenadores + 40 * x.rival + 36) - 0x8000000
+      w16(x.o + 3, n)
+      if (nuevo.has(u16(x.o + 8))) w16(x.o + 8, nuevo.get(u16(x.o + 8)))
+      w16(p + 4, n)                                                 // el primer combate contra el rival
+      const m = []; for (let k = 0; k < 10 && rom[G.nombres + 11 * n + k] !== 255; k++) m.push(rom[G.nombres + 11 * n + k])
+      // "¡Así que NOMBRE!  Bueno, <jugador>, ¿te lo quedas?"
+      rom.set([0x52, ...letras('As'), 0x6F, 0, ...letras('que'), 0, ...m, 0xAB, 0xFB, ...letras('Bueno'), 0xB8, 0, 0xFD, 1, 0xB8, 0xFE, 0x51, ...letras('te'), 0, ...letras('lo'), 0, ...letras('quedas'), 0xAC, 0xFF], x.texto)
+    }
   }
   return rom
 }
+const letras = t => [...t].map(c => c >= 'a' ? c.charCodeAt(0) - 97 + 0xD5 : c.charCodeAt(0) - 65 + 0xBB)
 function objetos(v, rom, grupos) {
   const r = [], u32 = o => v.getUint32(o, true), g = []
   while (esPtr(v, u32(grupos + 4 * g.length)) && g.length < 60) g.push(u32(grupos + 4 * g.length) - 0x8000000)

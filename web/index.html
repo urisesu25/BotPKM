@@ -19,7 +19,8 @@
     <div class="fila"><input id="codigo" maxlength="13" autocomplete="off" aria-label="Código de la sala" placeholder="Código"><button id="entrar">Entrar</button><button id="crear" class="suave">Crear sala nueva</button></div>
     <details><summary>Opciones para la sala nueva</summary>
       <label><input type="checkbox" id="oNuz"> Nuzlocke</label>
-      <label><input type="checkbox" id="oAzar"> Pokémon aleatorios</label>
+      <label>Pokémon aleatorios
+        <select id="oAzar"><option value="">No</option><option value="A">Sí, iguales para todos</option><option value="D">Sí, distintos para cada uno</option></select></label>
       <label><input type="checkbox" id="oSorteo"> Parejas por sorteo</label>
     </details>
     <div id="dentro" hidden>

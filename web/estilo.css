@@ -33,3 +33,4 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--s)}details label{disp
 #reglas{margin:12px 0 0;padding-left:20px;font-size:14px}#reglas:empty{display:none}.sorteo{margin-bottom:12px}.equipo button:disabled{opacity:1}
 #marco{position:relative}#cartel{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;margin:0;background:var(--a);color:#1d1600;font-weight:600;border-radius:8px;padding:10px 14px}
 footer{color:var(--s);font-size:13px;margin-top:20px}a{color:var(--a)}
+select{background:var(--f);color:var(--t);border:1px solid #45586a;border-radius:8px;padding:8px 10px;font:inherit;max-width:100%}details label{flex-wrap:wrap}
