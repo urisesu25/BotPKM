@@ -16,4 +16,4 @@ En la página hay un control de volumen y una ventana para elegir las teclas; se
 
 Para probarlo en local: `npm install` y `npm start`.
 
-Los combates de la historia (rival, líderes, jefes) que se ganan ayudando al compañero no se repiten: al llegar a ese rival, el juego sigue como si lo acabaras de ganar, con su escena, su medalla y su premio. La lista se guarda en el navegador junto a la partida.
+Los combates de la historia (rival, líderes, jefes) que se ganan ayudando al compañero no se repiten: al llegar a ese rival, el juego sigue como si lo acabaras de ganar, con su escena, su medalla y su premio. La lista se guarda en el navegador junto a la partida. También vale en la Liga al volver a intentarla, y en Quetzal en sus tres regiones (Hoenn, Johto y Kanto).

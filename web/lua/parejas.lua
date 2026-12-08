@@ -327,28 +327,72 @@ local function deHistoria()
   return not (modo == 0 or modo == 4 or modo == 5 or modo == 7)
 end
 local function mapa() return emu:read16(emu:read32(G().gSaveBlock1Ptr) + (MPCompat.PosEnPartida or 0) + 4) end
+-- Quetzal tiene tres regiones. Entrenadores: Hoenn desde 0, Johto desde 0x1000, Kanto desde 0x2000 (como en Rojo Fuego). Cada una tiene
+-- su tabla y su trozo de la partida. En Kanto, los 13 primeros son lideres y Liga en otra dificultad: cuentan como el numero normal
+local function numero(t)
+  if QUETZAL and t >= 0x2000 and t <= 0x200C then return emu:read16(0x99A7776 + (t - 0x2000) * 2) end
+  return t
+end
+local function claseCara(t)
+  if not QUETZAL then
+    local f = MPBattleAddress[GameID].trainers + t * 40
+    return emu:read8(f + 1), emu:read8(f + 3)
+  end
+  local f = (t < 0x1000 and 0x851C23C or t < 0x2000 and 0x9996218 or 0x99A176C) + (t & 0xFFF) * 32
+  return emu:read8(f + 16), emu:read8(f + 18)
+end
 -- El rival es otro entrenador segun el inicial (y en Quetzal segun seas chico o chica), y los lideres de Quetzal segun la dificultad.
 -- Esto dice "quien es" de verdad, para reconocerlo aunque el numero cambie; nil: solo vale el numero
 local function quienEs(t)
+  local clase, cara = claseCara(t)
   if QUETZAL then
-    local f = 0x851C240 + t * 32
-    local clase, cara = emu:read8(f + 12), emu:read8(f + 14)
-    if clase == 0x32 and (cara == 0x47 or cara == 0x48) then return "rival" end
-    return (clase == 0x1F or clase == 0x20 or clase == 0x26) and cara or nil
+    if t < 0x1000 and clase == 0x32 and (cara == 0x47 or cara == 0x48) then return "rival" end
+    return (clase == 0x1F or clase == 0x20 or clase == 0x26 or t >= 0x1000 and clase == 0x49) and (t >> 12) * 256 + cara or nil
   end
-  local c = emu:read8(MPBattleAddress[GameID].trainers + t * 40 + 1)
-  return c == 0x51 and 1 or (c == 0x59 or c == 0x5A) and 2 or nil
+  return clase == 0x51 and 1 or (clase == 0x59 or clase == 0x5A) and 2 or nil
 end
 local function mismoRival(t1, m1, t2, m2)
+  t1, t2 = numero(t1), numero(t2)
   return t1 == t2 or m1 == m2 and quienEs(t1) ~= nil and quienEs(t1) == quienEs(t2)
 end
-local function banderaVencido(t)
+local function marca(f)                   -- una marca de la partida
   local b = emu:read32(G().gSaveBlock1Ptr)
-  if QUETZAL then return b + 0xA0 + t // 8, 1 << t % 8 end
-  local f = MPCoopFlags[G().sGameVersion]
-  return b + f.offset + (f.first + t) // 8, 1 << (f.first + t) % 8
+  if not QUETZAL then b = b + MPCoopFlags[G().sGameVersion].offset
+  elseif f >= 0x2000 then b = b + 0x312C f = f - 0x2000
+  elseif f >= 0x1000 then b = b + 0x2F2C f = f - 0x1000 end
+  return emu:read8(b + f // 8) & 1 << f % 8 ~= 0
 end
-local function yaVencido(t) local d, b = banderaVencido(t) return emu:read8(d) & b ~= 0 end
+local function yaVencido(t) return marca(0x500 + numero(t)) end
+-- La Liga se repite: al perder (o al acabarla) hay que volver a vencerlos a todos, pero el juego los sigue teniendo como vencidos de la
+-- otra vez. Para ellos vale la marca propia de la Liga, que el juego borra al volver a empezar. Quien ya es campeon solo cuenta si esta
+-- en la Liga: si ayuda desde lejos, su proxima Liga la juega entera
+local LIGAS = {                           -- caras del Alto Mando, su marca, campeones y mapas (grupo y numeros)
+  frlg = {clase = 0x57, caras = {0x70, 0x71, 0x72, 0x73}, marcas = {0x4B8, 0x4B9, 0x4BA, 0x4BB}, campeones = {438, 439, 440, 739, 740, 741}, mapas = {1, 75, 80}},
+  [0] = {clase = 0x1F, caras = {0x24, 0x25, 0x26, 0x27}, marcas = {0x4FB, 0x4FC, 0x4FD, 0x4FE}, campeones = {335, 973}, mapas = {16, 0, 255}},
+  [1] = {clase = 0x1F, caras = {0xCF, 0x81, 0xCD, 0xCE}, campeones = {0x10F9, 0x10FA, 0x1379, 0x137A}, mapas = {35, 14, 19}},
+  [2] = {clase = 0x1F, caras = {0x13, 0x11, 0x10, 0x12}, marcas = {0x2121, 0x211C, 0x2119, 0x211F}, campeones = {0x21B6, 0x21B7, 0x21B8}, mapas = {36, 75, 80}},
+}
+local function yaHecho(t)                 -- si a mi ya no me queda este combate
+  t = numero(t)
+  local liga = LIGAS[QUETZAL and t >> 12 or "frlg"]
+  if not liga then return yaVencido(t) end
+  local esCampeon, soyCampeon, sala = false, false, nil
+  for _, c in ipairs(liga.campeones) do
+    if c == t then esCampeon = true end
+    if yaVencido(c) then soyCampeon = true end
+  end
+  if not esCampeon then
+    local clase, cara = claseCara(t)
+    for i, c in ipairs(liga.caras) do if clase == liga.clase and cara == c then sala = i end end
+    if not sala then return yaVencido(t) end
+    if liga.marcas then
+      if marca(liga.marcas[sala]) then return true end
+    elseif emu:read16(emu:read32(G().gSaveBlock1Ptr) + 0x3380) > sala then return true end     -- Johto: por que sala vas (variable 0x502A)
+  end
+  local m = mapa()
+  local enLiga = m & 255 == liga.mapas[1] and m >> 8 >= liga.mapas[2] and m >> 8 <= liga.mapas[3]
+  return soyCampeon and not enLiga
+end
 
 -- Combates de historia (rival, lideres, jefes) que B ya ha ganado ayudando a A. Cuando B llega a ese combate no se repite: el juego
 -- sigue como si lo acabara de ganar (la escena, la medalla...). La pagina guarda esta lista a la vez que la partida.
@@ -799,7 +843,7 @@ local function terminar()
     local d = emu:read32(g.gSaveBlock1Ptr) + f.offset + (f.first + trainer) // 8
     emu:write8(d, emu:read8(d) | (1 << ((f.first + trainer) % 8)))
   end
-  if not soyA and resultado == 1 and not D.normal and not (congelado and congelado.mismo) and not yaVencido(trainer) and not yaGanado(trainer, mapaLucha) then
+  if not soyA and resultado == 1 and not D.normal and not (congelado and congelado.mismo) and not yaHecho(trainer) and not yaGanado(trainer, mapaLucha) then
     ganados[#ganados + 1] = {(miEO()), trainer, mapaLucha}
     apuntarGanados()
     log("Este combate de la historia tambien cuenta para ti")
