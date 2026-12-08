@@ -1,22 +1,31 @@
--- COMBATES POR PAREJAS (se carga despues de GBA-PK_Multiplayer.lua)
--- Un combate de entrenador de un jugador se convierte en un combate doble con su companero de equipo.
---  1. El que empieza (A) se detiene justo antes del combate y pide ayuda al companero (B).
---  2. B, cuando esta libre, guarda su momento actual y manda su equipo.
---  3. A monta el equipo A1 B1 A2 A3 B2 B3, hace una foto completa del juego y la manda.
---  4. Los dos emuladores siguen desde esa foto, fotograma a fotograma, con las mismas teclas.
+-- COMBATES EN EQUIPO (se carga despues de GBA-PK_Multiplayer.lua)
+-- Un combate de entrenador de un jugador se convierte en un combate doble con los companeros de su equipo (de 2 a 6 personas).
+--  1. El que empieza (A) se detiene justo antes del combate y pide ayuda a su equipo.
+--  2. Cada companero, cuando esta libre, guarda su momento actual y manda sus Pokemon.
+--  3. A monta el equipo de 6 por turnos (A1 B1 C1 A2 B2 C2), hace una foto completa del juego y la manda.
+--  4. Todos los emuladores siguen desde esa foto, fotograma a fotograma, con las mismas teclas.
 --  5. Al acabar, cada uno recupera lo suyo con los Pokemon actualizados.
--- Los dos necesitan exactamente el mismo archivo de juego.
+-- Equipo contra equipo: lo mismo, pero el equipo azul ocupa el sitio del entrenador y sus ordenes se eligen en la pagina (ver RETO).
+-- Todos necesitan exactamente el mismo archivo de juego.
 
 Duo = Duo or {}
 local D = Duo
-D.yo = D.yo or 1                 -- numero de jugador 1..4. 1 y 2 equipo rojo, 3 y 4 equipo azul
+D.yo = D.yo or 1                 -- numero de jugador 1..12
 D.ip = D.ip or "127.0.0.1"
 D.puerto = D.puerto or 4097
 D.retardo = D.retardo or 8       -- fotogramas entre pulsar y que se note (tapa el retraso de internet)
 D.activo = false                 -- true mientras se comparte el combate (GBA-PK se queda quieto)
 D.registro = D.registro or function(t) console:log("[Parejas] " .. t) end
 
-function D.companero() return ((D.yo - 1) ~ 1) + 1 end
+D.MAX = 12                       -- sitios 1 a 6: equipo rojo.  7 a 12: equipo azul
+function D.equipoDe(n) return n > 6 and "a" or "r" end
+local compat = {}                -- numero de jugador -> si nuestros juegos valen para luchar juntos (nil: aun no se sabe)
+D.compat = compat
+function D.companeros()          -- los de mi equipo que estan, de menor a mayor
+  local t = {}
+  for n = 1, D.MAX do if n ~= D.yo and D.equipoDe(n) == D.equipoDe(D.yo) and D.hay(n) and compat[n] ~= false then t[#t + 1] = n end end
+  return t
+end
 local log = function(...) D.registro(string.format(...)) end
 
 -- ------------------------------------------------------------------ red: tramas  para(1) de(1) tipo(1) largo(4) datos
@@ -59,7 +68,15 @@ local function leer(c)
   if #trozos > 0 then c.ent = c.ent .. table.concat(trozos) end
 end
 local presentes = {}              -- (los que no son el anfitrion) quien mas esta conectado
+-- En la web todo va directo por la sala: si se va el jugador 1, los demas siguen juntos. Al entrar en el mapa, cada uno saluda al resto
+local abierto, saludado, enMapa = false, {}, {}
+function D.seHanIdo() for n = 1, 12 do if not (PRESENTES and PRESENTES[n]) then saludado[n], enMapa[n] = nil, nil end end end
+local function saludar()
+  for n in pairs(PRESENTES or {}) do if n ~= D.yo and not saludado[n] then saludado[n] = true _enviar(n, "PH") end end
+end
+if WEB then manejar.H = function(de) enMapa[de] = true end end
 local function ruta(para)
+  if WEB then return abierto and enMapa[para] and PRESENTES and PRESENTES[para] or nil end
   if D.yo == 1 then return conex[para] end
   return aServidor and (para == 1 or presentes[para]) and aServidor or nil
 end
@@ -67,7 +84,7 @@ D.hay = function(n) return ruta(n) ~= nil end
 local function mandar(para, tipo, datos)
   local c = ruta(para)
   if not c then return false end
-  if WEB and para ~= 1 and D.yo ~= 1 then _enviar(para, "P" .. tipo .. datos) return true end       -- en la web, directo por la sala (sin pasar por el jugador 1)
+  if WEB then _enviar(para, "P" .. tipo .. datos) return true end
   c.sal = c.sal .. string.char(48 + para, 48 + D.yo) .. tipo .. string.pack("<I4", #datos) .. datos
   vaciar(c)
   return true
@@ -110,8 +127,9 @@ function D.red()
   while D.directos[1] do
     local m = table.remove(D.directos, 1)
     local f = manejar[m[2]:sub(2, 2)]
-    if f and ruta(m[1]) then f(m[1], m[2]:sub(3)) end
+    if f and (ruta(m[1]) or m[2]:sub(2, 2) == "H") then f(m[1], m[2]:sub(3)) end
   end
+  if WEB then if abierto then saludar() end return end
   if D.yo == 1 then
     if not servidor then return end
     while servidor:hasdata() do
@@ -133,8 +151,9 @@ function D.red()
     log("Se ha perdido la conexion con el anfitrion")
   end
 end
-function D.conectado() return servidor ~= nil or aServidor ~= nil end
+function D.conectado() return abierto or servidor ~= nil or aServidor ~= nil end
 function D.abrir()
+  if WEB then abierto = true return true end
   if D.yo == 1 then
     local s = socket.tcp()
     local ok, err = s:bind(nil, D.puerto)
@@ -228,10 +247,10 @@ local function miEquipo()
   return table.concat(t)
 end
 local function partir(s) local t = {} for i = 0, 5 do t[i + 1] = s:sub(i * TAM + 1, (i + 1) * TAM) end return t end
--- los 3 primeros que pueden luchar: {puesto, datos}
-local function elegidos(eq)
+-- los primeros que pueden luchar: {puesto, datos}
+local function elegidos(eq, tope)
   local t = {}
-  for i, m in ipairs(eq) do if #t < 3 and vale(m) then t[#t + 1] = {i, m} end end
+  for i, m in ipairs(eq) do if #t < tope and vale(m) then t[#t + 1] = {i, m} end end
   return t
 end
 
@@ -270,8 +289,17 @@ end
 D.desviar = desviar
 
 -- ------------------------------------------------------------------ estado del combate
-local fase = nil       -- nil, "pido" (A espera), "voy" (B espera la foto), "lucha"
-local soyA, esperaDesde, propio, teclasMias, teclasSuyas, F, misPuestos, antes, sumas, trainer
+local fase = nil       -- nil, "pido" (A espera), "voy" (B espera la foto), "monta" (reto: se prepara el combate), "lucha"
+local soyA, esperaDesde, propio, F, misPuestos, antes, sumas, trainer
+local anfitrion        -- a quien he mandado mi equipo ("voy")
+local recib = {}       -- A: los equipos que van llegando
+local sinEl = {}       -- A: companeros que no pueden venir
+local gente, rojos, azules = {}, {}, {}        -- quien lucha (A el primero), y de que lado
+local clave            -- numero al azar de este combate: los mensajes de otro no cuentan
+local buzon = {}       -- clave -> {[jugador] = {[fotograma] = {teclas, eleccion}}, z = {}}   (pueden llegar teclas antes que la foto)
+local expAntes = {}    -- la experiencia de cada Pokemon al empezar
+local cortes = {}      -- quien se ha ido a mitad
+local reto             -- equipo contra equipo: {de = quien reta, ...}
 local cont = 0
 local quieto
 local reparto
@@ -280,6 +308,7 @@ local congelado        -- B: su propio combate, parado justo antes de empezar pa
 
 local function libre()
   local g = G()
+  if not QUETZAL and GameID:sub(1, 3) == "BPR" and emu:read8(0x203ADFA) > 1 then return false end      -- "Hagamos memoria...", al continuar la partida
   return g and IsInMenu() == 0 and emu:read8(g.gLockControls) == 0 and emu:read8(g.gScriptLoad) == 2 and LockFromScript == 0
 end
 local function buscarQuieto()           -- una instruccion "bx lr": una funcion que no hace nada
@@ -287,7 +316,7 @@ local function buscarQuieto()           -- una instruccion "bx lr": una funcion 
   for a = 0x8000400, 0x8040000, 2 do if emu:read16(a) == 0x4770 then quieto = a + 1 return quieto end end
 end
 
-local ROTULO_PIE = "L + R + SELECT: luchar sin el"
+local ROTULO_PIE = "L + R + SELECT: no esperar"
 local function rotulo(lineas)            -- texto a pantalla completa (solo con el juego detenido)
   if not LETRAS then return end
   local v = emu.memory.vram
@@ -428,6 +457,8 @@ local function yaGanado(t, m, quitar)
   return false
 end
 
+local function buz(c) buzon[c] = buzon[c] or {z = {}} return buzon[c] end
+local function teclasDe(b, n) b[n] = b[n] or {} return b[n] end
 local function empezar()
   dineroAntes = dinero()
   D.normal = not deHistoria()
@@ -435,47 +466,92 @@ local function empezar()
   D.abandonado = false
   D.rivalNuevo()
   desviar(true)
-  teclasMias, teclasSuyas, sumas = {}, {}, {}
-  for i = 0, D.retardo - 1 do teclasMias[i] = 0 teclasSuyas[i] = 0 end
+  sumas, cortes, expAntes = {}, {}, {}
+  for i = 0, 5 do
+    local m = leerMon(G().gParty + i * TAM)
+    if m:byte(20) & 2 ~= 0 then expAntes[(string.unpack("<I4", m))] = exper(m) end
+  end
+  buzon = {[clave] = buz(clave)}
+  for _, n in ipairs(gente) do for i = 0, D.retardo - 1 do teclasDe(buzon[clave], n)[i] = {0, 0} end end
   D.activo = true
   fase = "lucha"
 end
 
--- A: el companero esta listo y manda su equipo
-manejar.E = function(de, datos)
-  if fase ~= "pido" or de ~= D.companero() then return end
-  local g, a = G(), MPBattleAddress[GameID]
-  local mio, suyo = partir(miEquipo()), partir(datos)
-  local em, es = elegidos(mio), elegidos(suyo)
-  if #em == 0 or #es == 0 then D.solo("no hay Pokemon para los dos") return end
-  local id, nombre = miEO()
-  -- orden: A1 B1 A2 A3 B2 B3
-  local orden = {{"a", 1}, {"b", 1}, {"a", 2}, {"a", 3}, {"b", 2}, {"b", 3}}
-  local pA, pB, n, huecosA = {}, {}, 0, 0
-  antes = {}
-  for i, m in ipairs(mio) do antes[i] = m end
-  for _, o in ipairs(orden) do
-    local e = (o[1] == "a" and em or es)[o[2]]
-    if e then
-      ponerMon(g.gParty + n * TAM, o[1] == "a" and e[2] or cambiarEO(e[2], id, nombre))
-      if o[1] == "a" then pA[#pA + 1] = string.char(n, e[1]) huecosA = huecosA | (1 << n) else pB[#pB + 1] = string.char(n, e[1]) end
-      n = n + 1
-    end
+-- reparte los 6 huecos por turnos: {jugador, puesto en su equipo, datos}
+local function repartir(lista, equipos)
+  local t, tope, el = {}, (5 + #lista) // math.max(#lista, 1), {}
+  for _, n in ipairs(lista) do el[n] = elegidos(partir(equipos[n]), tope) end
+  for k = 1, tope do for _, n in ipairs(lista) do if el[n][k] and #t < 6 then t[#t + 1] = {n, el[n][k][1], el[n][k][2]} end end end
+  return t
+end
+local function conAlguno(lista, equipos)       -- quita a quien no tiene Pokemon para luchar
+  local t = {}
+  for _, n in ipairs(lista) do if #elegidos(partir(equipos[n]), 1) > 0 then t[#t + 1] = n elseif n ~= D.yo then mandar(n, "X", "") end end
+  return t
+end
+local function ponerEquipo(dir, t, id, nombre)
+  for i = 0, 5 do
+    local e = t[i + 1]
+    ponerMon(dir + i * TAM, not e and string.rep("\0", TAM) or (e[1] == D.yo or not id) and e[3] or cambiarEO(e[3], id, nombre))
   end
-  for i = n, 5 do ponerMon(g.gParty + i * TAM, string.rep("\0", TAM)) end
-  emu:write8(g.gPartyCount, n)
-  misPuestos = table.concat(pA)
-  for i = 0, 5 do ponerMon(g.gEnemyParty + i * TAM, string.rep("\0", TAM)) end
-  emu:write32(g.gBattleTypeFlags, emu:read32(g.gBattleTypeFlags) | 1)
-  emu:write32(g.gMainCallback, a.initbattle + 1)
-  trainer = emu:read16(a.opp)
+end
+local function duenosDe(t) local s = {} for i = 1, 6 do s[i] = string.char(t[i] and t[i][1] or 0) end return table.concat(s) end
+local function puestosDe(t, n)
+  local s = {}
+  for i, e in ipairs(t) do if e[1] == n then s[#s + 1] = string.char(i - 1, e[2]) end end
+  return table.concat(s)
+end
+local function ponerGente(s)                   -- s: jugador, lado, jugador, lado...
+  gente, rojos, azules = {}, {}, {}
+  for i = 1, #s, 2 do
+    local n = s:byte(i)
+    gente[#gente + 1] = n
+    local l = s:sub(i + 1, i + 1) == "a" and azules or rojos
+    l[#l + 1] = n
+  end
+end
+local function mandarFoto(tr, ta, s)
+  clave = math.random(1, 0x7FFFFFFF)
+  ponerGente(s)
   local foto = emu:saveStateBuffer(0)
   local z = comprimir(foto)
   log("Foto: %d KB (%d comprimida)", #foto // 1024, #z // 1024)
-  mandar(de, "F", string.pack("<BHBs1", huecosA, trainer, D.retardo, table.concat(pB)) .. z)
+  for _, n in ipairs(gente) do
+    if n ~= D.yo then mandar(n, "F", string.pack("<I4BHBs1s1s1s1", clave, reto and 1 or 0, trainer, D.retardo, s, duenosDe(tr), duenosDe(ta), puestosDe(tr, n)) .. z) end
+  end
   emu:loadStateBuffer(foto, 0)
   soyA = true
-  D.apuntarDuenos(huecosA)
+  D.apuntarDuenos(duenosDe(tr), duenosDe(ta))
+end
+
+manejar.E = function(de, datos)
+  if fase == "pido" and D.equipoDe(de) == D.equipoDe(D.yo) then recib[de] = datos
+  elseif reto and reto.de == D.yo and reto.pide[de] == false then reto.pide[de] = datos
+  else mandar(de, "X", "") end                 -- ya no hace falta
+end
+
+-- A: ya estan los equipos
+local function montar()
+  local g, a = G(), MPBattleAddress[GameID]
+  local id, nombre = miEO()
+  local l = {D.yo}
+  for n = 1, D.MAX do if recib[n] then l[#l + 1] = n end end
+  recib[D.yo] = miEquipo()
+  l = conAlguno(l, recib)
+  if #l < 2 or l[1] ~= D.yo then D.solo("no hay Pokemon para todos") return end
+  antes = partir(recib[D.yo])
+  local t, s = repartir(l, recib), {}
+  for i, n in ipairs(l) do s[i] = string.char(n) .. "r" end
+  for _, n in ipairs(D.companeros()) do if not recib[n] then mandar(n, "X", "") end end
+  ponerEquipo(g.gParty, t, id, nombre)
+  emu:write8(g.gPartyCount, #t)
+  misPuestos = puestosDe(t, D.yo)
+  ponerEquipo(g.gEnemyParty, {})
+  emu:write32(g.gBattleTypeFlags, emu:read32(g.gBattleTypeFlags) | 1)
+  emu:write32(g.gMainCallback, a.initbattle + 1)
+  trainer = emu:read16(a.opp)
+  recib = {}
+  mandarFoto(t, {}, table.concat(s))
   empezar()
 end
 
@@ -484,8 +560,8 @@ end
 -- El lanzador deja una huella de cada trozo de 1 KB del juego. Al conectarse, los companeros se comparan las huellas y se mandan los
 -- trozos que no coinciden. En el combate de A, B usa prestados los trozos de A; al acabar vuelve a los suyos.
 local TROZO = 1024
-local huellas, enviada, prestado          -- prestado: lista de {posicion, valor de A}
-D.compatible = nil                        -- nil: aun no se sabe, true / false
+local huellas
+local enviada, prestados = {}, {}         -- por jugador. prestados: lista de {posicion, valor de A}
 local function misHuellas()
   if huellas == nil then
     local f = D.huellas and io.open(D.huellas, "rb")
@@ -494,21 +570,20 @@ local function misHuellas()
   end
   return huellas
 end
-local function presentarse()
-  if not D.hay(D.companero()) then enviada = false return end
-  if enviada then return end
-  enviada = true
-  D.compatible, prestado = nil, nil
-  mandar(D.companero(), "R", string.pack("<I4s1s1", emu:romSize(), GameID, D.crc()) .. misHuellas())
+local function presentarse(n)
+  if not D.hay(n) then enviada[n] = nil return end
+  if enviada[n] then return end
+  enviada[n] = true
+  compat[n], prestados[n] = nil, nil
+  mandar(n, "R", string.pack("<I4s1s1", emu:romSize(), GameID, D.crc()) .. misHuellas())
 end
 manejar.R = function(de, d)
-  if de ~= D.companero() then return end
   local tam, juego, crc, p = string.unpack("<I4s1s1", d)
-  if not enviada then presentarse() end
-  if crc == D.crc() then D.compatible, prestado = true, {} return end
+  if not enviada[de] then presentarse(de) end
+  if crc == D.crc() then compat[de], prestados[de] = true, {} return end
   local suyas, mias = d:sub(p), misHuellas()
   if juego ~= GameID or tam ~= emu:romSize() or #suyas ~= #mias or #mias == 0 then
-    D.compatible = false
+    compat[de] = false
     log("Tu companero tiene un juego distinto: en los combates ireis cada uno por su lado")
     return
   end
@@ -520,11 +595,10 @@ manejar.R = function(de, d)
       t[n] = string.pack("<I4", k * TROZO) .. c:readRange(k * TROZO, TROZO)
     end
   end
-  if n > 2048 then D.compatible = false log("Los dos juegos se parecen demasiado poco") return end
+  if n > 2048 then compat[de] = false log("Los dos juegos se parecen demasiado poco") return end
   mandar(de, "B", table.concat(t))
 end
 manejar.B = function(de, d)
-  if de ~= D.companero() then return end
   local t, c = {}, emu.memory.cart0
   for p = 1, #d, TROZO + 4 do
     local o = string.unpack("<I4", d, p)
@@ -534,12 +608,13 @@ manejar.B = function(de, d)
       if a ~= string.unpack("<I4", mio, k + 1) then t[#t + 1] = {o + k, a} end
     end
   end
-  prestado = t
-  D.compatible = true
+  prestados[de] = t
+  compat[de] = true
   log("Juegos distintos pero compatibles: %d diferencias", #t)
 end
 local devolver
-local function prestar()
+local function prestar(n)
+  local prestado = prestados[n]
   if not prestado or #prestado == 0 then return end
   local c, v = emu.memory.cart0, {}
   for i, w in ipairs(prestado) do v[i] = {w[1], c:read32(w[1])} c:write32(w[1], w[2]) end
@@ -554,14 +629,16 @@ end
 D.prestar, D.devolverJuego = prestar, devolverJuego
 
 -- los dos empiezan un combate a la vez: B deja el suyo parado y entra en el de A
-local function unirse()
+local function unirse(de)
+  for n in pairs(recib) do mandar(n, "X", "") end          -- los que venian al mio
+  recib, anfitrion = {}, de
   local g, a = G(), MPBattleAddress[GameID]
   congelado = {opp = emu:read16(a.opp), opp2 = emu:read16(a.opp + 2), mapa = mapa(), historia = deHistoria()}
   emu:write32(g.gMainCallback, a.initbattle + 1)
   propio = emu:saveStateBuffer(0)
   emu:write32(g.gMainCallback, quieto)
   fase, D.rotulado = "voy", nil
-  mandar(D.companero(), "E", miEquipo())
+  mandar(de, "E", miEquipo())
   log("Los dos empezais un combate a la vez: entras en el de tu companero")
 end
 local function descongelar()             -- A ya no esta: sigue con el suyo
@@ -569,46 +646,101 @@ local function descongelar()             -- A ya no esta: sigue con el suyo
   if congelado then congelado = nil emu:write32(G().gMainCallback, MPBattleAddress[GameID].initbattle + 1) end
 end
 manejar.P = function(de)
-  if de ~= D.companero() then return end
-  if D.compatible == false then mandar(de, "N", "") return end
-  if fase == "pido" and D.yo > de and D.compatible then unirse() return end
-  if not fase and D.compatible then fase = "voy" propio = nil end       -- (si aun no se sabe, A vuelve a preguntar)
+  if D.equipoDe(de) ~= D.equipoDe(D.yo) then return end
+  if compat[de] == false then mandar(de, "N", "") return end
+  if not compat[de] then return end                                     -- aun no se sabe: A vuelve a preguntar
+  if fase == "pido" and D.yo > de then unirse(de) return end
+  if not fase then fase, anfitrion, propio = "voy", de, nil end
 end
-manejar.N = function(de) D.solo("tu companero tiene otro juego") end
+manejar.N = function(de)
+  if reto and reto.de == D.yo and reto.pide[de] == false then
+    reto.pide[de] = "no"
+    if WEB then _log("@retono " .. de) end
+  elseif fase == "pido" then sinEl[de] = true end
+end
 function D.crc()
   if not D.crcJuego then
     D.crcJuego = D.archivo or (MPCompat.Crc and MPCompat.Crc()) or ""
   end
   return D.crcJuego
 end
-manejar.X = function(de)                 -- A ha seguido solo
-  if fase == "voy" then descongelar() end
+manejar.X = function(de)                 -- A sigue sin mi
+  if fase == "voy" and anfitrion == de then descongelar() end
+  if reto and reto.de == de then
+    reto = nil
+    if WEB then _log("@retofin") _log("@aviso Se ha cancelado el combate entre equipos.") end
+  end
 end
 manejar.F = function(de, datos)
-  if fase ~= "voy" then return end
-  local p
-  local huecosA
-  huecosA, trainer, D.retardo, misPuestos, p = string.unpack("<BHBs1", datos)
-  prestar()
+  if fase ~= "voy" or de ~= anfitrion then return end
+  local p, esReto, quienes, dr, da
+  clave, esReto, trainer, D.retardo, quienes, dr, da, misPuestos, p = string.unpack("<I4BHBs1s1s1s1", datos)
+  ponerGente(quienes)
+  if esReto == 0 then prestar(de) end
   emu:loadStateBuffer(descomprimir(datos:sub(p)), 0)
   soyA = false
-  D.apuntarDuenos(huecosA)
+  D.apuntarDuenos(dr, da)
   empezar()
+  if esReto == 1 then D.empezarReto() return end
   local c = congelado
   mapaLucha = mapa()
   if c then c.mismo = mismoRival(trainer, mapaLucha, c.opp, c.mapa) end
 end
 manejar.T = function(de, datos)
-  if not teclasSuyas then return end
-  local f, k = string.unpack("<I4H", datos)
-  teclasSuyas[f] = k
+  local c, f, k, e = string.unpack("<I4I4HH", datos)
+  if c == clave and cortes[de] then return end
+  teclasDe(buz(c), de)[f] = {k, e}
 end
 manejar.S = function(de, datos)
-  if fase ~= "lucha" then return end
-  local f, s = string.unpack("<I4I4", datos)
+  local c, f, s = string.unpack("<I4I4I4", datos)
+  if fase ~= "lucha" or c ~= clave then return end
   if sumas[f] and sumas[f] ~= s then
     D.fallos = (D.fallos or 0) + 1
-    log("AVISO: los dos combates no coinciden (fotograma %d)", f)
+    log("AVISO: los combates no coinciden (fotograma %d, con %d)", f, de)
+  end
+end
+-- Alguien se ha ido a mitad. Para que a todos les siga saliendo lo mismo, los que quedan se pasan las ultimas teclas que les llegaron de esa
+-- persona; a partir de ahi cuenta como que no pulsa nada, y sus Pokemon los lleva otro de su equipo
+local function seFue(x)
+  if cortes[x] then return end
+  cortes[x] = true
+  local t = {}
+  for f, v in pairs(teclasDe(buzon[clave], x)) do t[#t + 1] = string.pack("<I4HH", f, v[1], v[2]) end
+  local d = string.pack("<I4B", clave, x) .. table.concat(t)
+  for _, n in ipairs(gente) do if n ~= D.yo and not cortes[n] then mandar(n, "Z", d) end end
+  log("El jugador %d se ha ido: el combate sigue sin el", x)
+end
+manejar.Z = function(de, datos)
+  local c, x, p = string.unpack("<I4B", datos)
+  local b = buz(c)
+  if x ~= D.yo then
+    local t = teclasDe(b, x)
+    while p <= #datos do
+      local f, k, e
+      f, k, e, p = string.unpack("<I4HH", datos, p)
+      t[f] = t[f] or {k, e}
+    end
+    b.z[x] = b.z[x] or {}
+    b.z[x][de] = true
+  end
+  if fase == "lucha" and c == clave then seFue(x == D.yo and de or x) end
+end
+local function hayTeclas(n)
+  if buzon[clave][n][F] then return true end
+  if not cortes[n] then return false end
+  for _, m in ipairs(gente) do if m ~= D.yo and not cortes[m] and not (buzon[clave].z[n] or {})[m] then return false end end
+  buzon[clave][n][F] = {0, 0}
+  return true
+end
+local reloj = os.clock
+local function esperarTeclas(n)
+  local t0 = reloj()
+  while not hayTeclas(n) do
+    D.red()
+    if WEB and not hayTeclas(n) then coroutine.yield() end               -- navegador: deja que lleguen los mensajes
+    local tarde = reloj() - t0 > 15
+    if not cortes[n] then if tarde or not ruta(n) then seFue(n) t0 = reloj() end
+    else for _, m in ipairs(gente) do if m ~= D.yo and not cortes[m] and (tarde or not ruta(m)) and not (buzon[clave].z[n] or {})[m] then seFue(m) end end end
   end
 end
 
@@ -618,7 +750,8 @@ function D.solo(porque)
   fase = nil
   D.saltar = true
   emu:write32(G().gMainCallback, MPBattleAddress[GameID].initbattle + 1)
-  mandar(D.companero(), "X", "")
+  recib = {}
+  for n = 1, D.MAX do if n ~= D.yo and D.equipoDe(n) == D.equipoDe(D.yo) and D.hay(n) then mandar(n, "X", "") end end
   log("Combate en solitario: %s", tostring(porque))
 end
 
@@ -644,37 +777,66 @@ end
 
 function D.rivalNuevo() rivalVisto = false end
 
--- quien maneja ahora: 1 = A, 2 = B, 3 = cualquiera
+-- Quien lleva cada Pokemon del campo. Con uno o dos en el equipo, cada uno su sitio; con mas, el dueno del Pokemon que esta luchando
+local duenos, duenosA, lleva = {}, {}, {}
+local function heredero(n)
+  if not cortes[n] then return n end
+  for _, l in ipairs({rojos, azules}) do
+    local mio, otro
+    for _, m in ipairs(l) do if m == n then mio = true elseif not cortes[m] then otro = otro or m end end
+    if mio then return otro end
+  end
+end
+local function indices() return G().gBattleControllerExecFlags + 6 end          -- gBattlerPartyIndexes
+local function quienLleva(b)
+  local l, g = b % 2 == 0 and rojos or azules, G()
+  if #l < 3 then return heredero(l[#l == 2 and b // 2 + 1 or 1] or 0) end
+  if IsInMenu() ~= 3 then                                                        -- (en la pantalla del equipo el orden cambia)
+    local i = emu:read16(indices() + b * 2)
+    local n = i < 6 and (b % 2 == 0 and duenos or duenosA)[emu:read32((b % 2 == 0 and g.gParty or g.gEnemyParty) + i * TAM)]
+    if n then lleva[b] = n end
+  end
+  return heredero(lleva[b] or l[1])
+end
+D.quienLleva = quienLleva
+-- numero del jugador que maneja ahora, 0 = cualquiera
 local function turno()
   local g = G()
   local enCombate = emu:read32(g.gMainCallback) & ~1 == g.BattleMainCB2 & ~1
-  if enCombate and emu:read32(g.gBattleMainFunc) & ~1 ~= g.HandleTurnActionSelectionState & ~1 then return 3 end
+  if enCombate and emu:read32(g.gBattleMainFunc) & ~1 ~= g.HandleTurnActionSelectionState & ~1 then return 0 end
   local e = emu:read32(g.gBattleControllerExecFlags) & 5
-  return e == 1 and 1 or e == 4 and 2 or 3
+  return e == 1 and quienLleva(0) or e == 4 and quienLleva(2) or 0
 end
 D.turno = turno
 
--- en la pantalla del equipo no se puede sacar a un Pokemon del companero (salvo que no te quede ninguno)
-local duenos = {}
+-- Que Pokemon del banquillo puede sacar q: los suyos. Si son tres o mas en el equipo, tambien los de un companero que no tiene ninguno
+-- luchando. Si no le queda ninguno, cualquiera.   banco: {[i] = dueno}, enCampo: {[dueno] = true}
+local function permitidos(q, lado, banco, enCampo)
+  local t, hay = {}, false
+  for i, d in pairs(banco) do if d == q or #lado > 2 and not enCampo[d] then t[i] = true hay = true end end
+  return hay and t or banco
+end
+-- en la pantalla del equipo no se puede sacar a un Pokemon del companero
 local function filtrar(k, q)
-  if q == 3 or k & 1 == 0 or IsInMenu() ~= 3 then return k end
+  if q == 0 or k & 1 == 0 or IsInMenu() ~= 3 then return k end
   local g = G()
   local puesto = emu:read8((D.menuEquipo or 0x203B0A0) + 9)
   if puesto > 5 then return k end
-  local function de(i) return duenos[emu:read32(g.gParty + i * TAM)] end
+  local function de(i) return heredero(duenos[emu:read32(g.gParty + i * TAM)] or 0) end
   if de(puesto) == q or not de(puesto) then return k end
-  for i = 2, 5 do
-    if de(i) == q and psDe(leerMon(g.gParty + i * TAM)) > 0 then return k & ~1 end
-  end
-  return k
-end
-function D.esMio(pers) return duenos[pers] == (soyA and 1 or 2) end
-function D.soyA() return soyA end
-function D.apuntarDuenos(huecosA)
-  duenos = {}
+  local banco, campo = {}, {}
   for i = 0, 5 do
-    local pers = emu:read32(G().gParty + i * TAM)
-    if pers ~= 0 then duenos[pers] = huecosA & (1 << i) ~= 0 and 1 or 2 end
+    if de(i) and psDe(leerMon(g.gParty + i * TAM)) > 0 then if i < 2 then campo[de(i)] = true else banco[i] = de(i) end end
+  end
+  return (puesto < 2 or not next(banco) or permitidos(q, rojos, banco, campo)[puesto]) and k or k & ~1
+end
+function D.esMio(pers) return duenos[pers] == D.yo end
+function D.soyA() return soyA end
+function D.apuntarDuenos(dr, da)
+  duenos, duenosA, lleva = {}, {}, {}
+  for i = 0, 5 do
+    if dr:byte(i + 1) > 0 then duenos[emu:read32(G().gParty + i * TAM)] = dr:byte(i + 1) end
+    if da:byte(i + 1) > 0 then duenosA[emu:read32(G().gEnemyParty + i * TAM)] = da:byte(i + 1) end
   end
 end
 
@@ -765,6 +927,10 @@ local function seguirReparto()
   end
 end
 
+local function pedir()
+  fase, esperaDesde, D.rotulado, recib, sinEl = "pido", cont, nil, {}, {}
+  for _, n in ipairs(D.companeros()) do mandar(n, "P", "") end
+end
 -- B iba a empezar otro combate a la vez: vuelve a ese momento. Si era el mismo rival, ya cuenta como hecho para los dos
 local function seguirMio()
   local g, a, c = G(), MPBattleAddress[GameID], congelado
@@ -776,9 +942,7 @@ local function seguirMio()
     emu:write8(a.outcome, c.mismo and c.resultado or 2)
     emu:write32(g.gMainCallback, emu:read32(g.gMainCallback + 4))          -- gMain.savedCallback: lo que hace el juego al acabar el combate
     log("Era el mismo rival: cuenta para los dos")
-  elseif ruta(D.companero()) then                                          -- era otro: ahora le toca a A entrar en el de B
-    fase, esperaDesde, D.rotulado = "pido", cont, nil
-    mandar(D.companero(), "P", "")
+  elseif #D.companeros() > 0 then pedir()                                   -- era otro: ahora les toca a los demas entrar en el mio
   else emu:write32(g.gMainCallback, a.initbattle + 1) end
 end
 
@@ -819,6 +983,12 @@ local function terminar()
       end
     end
   end
+  if #rojos > 2 then                       -- con tres o mas, quien no ha llegado a salir gana lo mismo que el resto
+    for _, m in ipairs(luchado) do
+      local e = expAntes[(string.unpack("<I4", m))]
+      if e and m:byte(20) & 2 ~= 0 then mejor = math.max(mejor, exper(m) - e) end
+    end
+  end
   local n = 0
   for i = 1, 6 do
     ponerMon(g.gParty + (i - 1) * TAM, base[i])
@@ -855,7 +1025,6 @@ local function terminar()
 end
 
 -- ------------------------------------------------------------------ cada fotograma
-local reloj = os.clock
 local aplicar = 0
 function D.fotograma()
   cont = cont + 1
@@ -866,38 +1035,37 @@ function D.fotograma()
   seguirReparto()
   local a = MPBattleAddress[GameID]
   if fase == "lucha" then
-    if F > 60 and IsInMenu() == 0 then terminar() return end      -- de vuelta en el mapa
-    if not rivalVisto and F < 600 then completarRival() end
-    local ahora = D.pulsadas and D.pulsadas() or emu:getKeys()
-    teclasMias[F + D.retardo] = ahora
-    mandar(D.companero(), "T", string.pack("<I4H", F + D.retardo, ahora))
+    if F > 60 and IsInMenu() == 0 and not D.reto then terminar() return end      -- de vuelta en el mapa
+    if not rivalVisto and F < 600 and not D.reto then completarRival() end
+    local b, ahora, orden = buzon[clave], D.pulsadas and D.pulsadas() or emu:getKeys(), D.orden or 0
+    D.orden = nil
+    b[D.yo][F + D.retardo] = {ahora, orden}
+    local d = string.pack("<I4I4HH", clave, F + D.retardo, ahora, orden)
+    for _, n in ipairs(gente) do if n ~= D.yo and not cortes[n] then mandar(n, "T", d) end end
     if F % 60 == 30 then
       sumas[F] = suma()
-      mandar(D.companero(), "S", string.pack("<I4I4", F, sumas[F]))
+      for _, n in ipairs(gente) do if n ~= D.yo and not cortes[n] then mandar(n, "S", string.pack("<I4I4I4", clave, F, sumas[F])) end end
     end
-    local t0 = reloj()
-    while not teclasSuyas[F] do
-      D.red()
-      if WEB and not teclasSuyas[F] then coroutine.yield() end           -- navegador: deja que lleguen los mensajes
-      if reloj() - t0 > 15 or not ruta(D.companero()) then
-        log("El companero se ha desconectado: sigues tu solo el combate")
-        D.abandonado = true
-        break
-      end
-    end
-    local mia, suya = teclasMias[F] or 0, teclasSuyas[F] or 0
-    if D.abandonado then setmetatable(teclasSuyas, {__index = function() return 0 end}) end
-    local kA, kB = soyA and mia or suya, soyA and suya or mia
-    local q = turno()
-    if D.abandonado then q = 3 end
-    aplicar = filtrar(q == 1 and kA or q == 2 and kB or (kA | kB), q)
+    for _, n in ipairs(gente) do if n ~= D.yo then esperarTeclas(n) end end
+    local k = 0
+    for _, n in ipairs(rojos) do k = k | b[n][F][1] end
+    if D.reto and D.llevarReto(b, F) then return end
+    local q = turno() or 0
+    aplicar = filtrar(q > 0 and b[q][F][1] or k, q)
     botones(aplicar)
-    teclasMias[F], teclasSuyas[F] = nil, nil
+    for _, n in ipairs(gente) do b[n][F - 300] = nil end
+    sumas[F - 600] = nil
     F = F + 1
     D.F = F
     return
   end
-  if cont % 60 == 0 then presentarse() end
+  if fase == "monta" then                 -- (al hacer la foto, sigue ya con el primer fotograma, como los demas)
+    D.montarReto()
+    if fase == "lucha" then return D.fotograma() end
+    return
+  end
+  if cont % 60 == 0 then for n = 1, D.MAX do if n ~= D.yo then if D.equipoDe(n) == D.equipoDe(D.yo) then presentarse(n) else enviada[n] = nil end end end end
+  if reto then D.mirarReto() end
   local cb = emu:read32(g.gMainCallback)
   if (not fase or fase == "voy" and not propio) and cb == a.initbattle + 1 and D.antesCb ~= cb and emu:read32(g.gBattleTypeFlags) & ~1 == 8 and deHistoria()
     and yaGanado(emu:read16(a.opp), mapa(), true) then
@@ -907,37 +1075,340 @@ function D.fotograma()
     if WEB then _log("@aviso A este rival ya lo ganasteis juntos: no hay que repetir el combate.") end
   elseif not fase and cb == a.initbattle + 1 and D.antesCb ~= cb then
     if D.saltar then D.saltar = false
-    elseif emu:read32(g.gBattleTypeFlags) & ~1 == 8 and ruta(D.companero()) and buscarQuieto() then
-      fase = "pido"
-      esperaDesde = cont
+    elseif emu:read32(g.gBattleTypeFlags) & ~1 == 8 and #D.companeros() > 0 and buscarQuieto() then
       emu:write32(g.gMainCallback, quieto)
-      D.rotulado = nil
-      mandar(D.companero(), "P", "")
-      log("Esperando a tu companero para el combate...")
+      pedir()
+      log("Esperando a tu equipo para el combate...")
     end
   elseif fase == "pido" then
     rotulo(D.ROTULO)
-    if (cont - esperaDesde) % 120 == 0 then mandar(D.companero(), "P", "") end
-    if not ruta(D.companero()) then D.solo("el companero se ha desconectado")
-    elseif cont - esperaDesde > 120 and emu:getKeys() & 0x304 == 0x304 then D.solo("has pulsado L + R + SELECT") end
-  elseif fase == "voy" and not ruta(D.companero()) then
+    local l, faltan = D.companeros(), 0
+    for _, n in ipairs(l) do if not recib[n] and not sinEl[n] then faltan = faltan + 1 if (cont - esperaDesde) % 120 == 0 then mandar(n, "P", "") end end end
+    for n in pairs(recib) do if not ruta(n) then recib[n] = nil end end
+    if faltan > 0 and cont - esperaDesde > 120 and emu:getKeys() & 0x304 == 0x304 then faltan = 0 end
+    if faltan == 0 then if next(recib) then montar() if fase == "lucha" then return D.fotograma() end else D.solo(#l == 0 and "el companero se ha desconectado" or "has pulsado L + R + SELECT") end end
+  elseif fase == "voy" and not ruta(anfitrion) then
     descongelar()
   elseif fase == "voy" and congelado then rotulo(D.ROTULO2)
   elseif fase == "sigo" then
     rotulo(D.ROTULO2)
     if not reparto then seguirMio() end
-  elseif fase == "voy" and cb == a.initbattle + 1 and D.antesCb ~= cb and D.compatible and emu:read32(g.gBattleTypeFlags) & ~1 == 8 and buscarQuieto() then
-    unirse()
+  elseif fase == "voy" and cb == a.initbattle + 1 and D.antesCb ~= cb and D.equipoDe(anfitrion) == D.equipoDe(D.yo) and emu:read32(g.gBattleTypeFlags) & ~1 == 8 and buscarQuieto() then
+    unirse(anfitrion)
   elseif fase == "voy" and not propio and not reparto and libre() then
     local eq = miEquipo()
     propio = emu:saveStateBuffer(0)
-    mandar(D.companero(), "E", eq)
-    log("Tu companero empieza un combate: entras con el")
+    mandar(anfitrion, "E", eq)
+    log("Entras en el combate del jugador %d", anfitrion)
   end
   D.antesCb = cb
 end
-D.ROTULO2 = {"¡COMBATE POR PAREJAS!", "Entras con tu compañero..."}
-D.ROTULO = {"¡COMBATE POR PAREJAS!", "Esperando a tu compañero...", "(tiene que estar libre en el mapa)", "", ROTULO_PIE}
+-- ------------------------------------------------------------------ RETO: equipo rojo contra equipo azul
+-- El combate es uno doble de entrenador. Los rojos van abajo y usan los menus del juego. Los azules van en el sitio del entrenador: cuando el
+-- juego le pregunta a la maquina que hace (atacar, a quien, a quien saca), la maquina no contesta y contesta la persona, que elige en un
+-- cuadro de la pagina. Es amistoso: al acabar, todos vuelven al momento de antes (PS, dinero, experiencia y objetos no cambian).
+local ENTRENADOR = 142                      -- de el solo se usan el dibujo y la musica
+local DATOS = {                             -- IA: tabla con lo que hace el rival ante cada orden.  nom: nombres de los ataques
+  BPRS = {IA = 0x824C1FC, A = 0x2022BC4, B = 0x20233C4, mov = 0x824C3CC, tam = 12, obj = 6, nom = 0x8242800, largo = 13, ent = 40, ennom = 4},
+  BPR1 = {IA = 0x8250A34, A = 0x2022BC4, B = 0x20233C4, mov = nil, tam = 12, obj = 6, nom = 0x8901800, largo = 13, ent = 40, ennom = 4},
+  BPEE = {IA = 0x854E920, ptr = 0x2023538, mov = 0x854FB48, tam = 24, obj = 8, nom = 0x853156E, largo = 17, ent = 32, ennom = 19, entr = 0x851C23C},
+}
+local function dat() return DATOS[GameID] end
+local RARAS = {[0] = " ", [1] = "À", [2] = "Á", [6] = "É", [0xE] = "Ó", [0x12] = "Ú", [0x14] = "Ñ", [0x5A] = "Í", [0x17] = "á", [0x1B] = "é", [0x6F] = "í", [0x23] = "ó", [0x27] = "ú", [0x28] = "ü",
+  [0x29] = "ñ", [0xAB] = "!", [0xAC] = "?", [0xAD] = ".", [0xAE] = "-", [0xB4] = "'", [0xB5] = "♂", [0xB6] = "♀", [0xB8] = ",", [0xBA] = "/", [0xF0] = ":"}
+local function texto(s)
+  local t = {}
+  for i = 1, #s do
+    local c = s:byte(i)
+    if c == 255 then break end
+    t[#t + 1] = c >= 0xBB and c < 0xD5 and string.char(c - 0xBB + 65) or c >= 0xD5 and c < 0xEF and string.char(c - 0xD5 + 97) or c >= 0xA1 and c < 0xAB and string.char(c - 0xA1 + 48) or RARAS[c] or ""
+  end
+  return (table.concat(t):gsub("%s+$", ""))
+end
+local function curado(s)                    -- empieza con todos los PS y sin problemas de estado
+  local m = psMax(s)
+  if QUETZAL then return s:sub(1, 0x22) .. string.char(s:byte(0x23) & 0x3F | (m >> 10 & 3) << 6, m & 255, s:byte(0x25) & 0xFC | m >> 8 & 3) .. s:sub(0x26) end
+  return s:sub(1, 0x50) .. string.pack("<I4", 0) .. s:sub(0x55, 0x56) .. string.pack("<H", m) .. s:sub(0x59)
+end
+
+local cambiado                              -- lo que se ha tocado del cartucho: {posicion, valor de antes}
+local function cartucho(si)
+  local c, d = emu.memory.cart0, dat()
+  if cambiado then for _, v in ipairs(cambiado) do c:write8(v[1], v[2]) end cambiado = nil end
+  if not si then return end
+  cambiado = {}
+  local function pon(o, v) cambiado[#cambiado + 1] = {o, c:read8(o)} c:write8(o, v) end
+  local q = buscarQuieto()
+  for _, orden in ipairs({18, 20, 22}) do for i = 0, 3 do pon(d.IA - 0x8000000 + orden * 4 + i, q >> i * 8 & 255) end end
+  local o = (d.entr or MPBattleAddress[GameID].trainers) - 0x8000000 + ENTRENADOR * d.ent + d.ennom
+  for i, v in ipairs({0xC6, 0xC9, 0xCD, 0, 0xBB, 0xD4, 0xCF, 0xC6, 0xBF, 0xCD, 0xFF}) do pon(o + i - 1, v) end      -- LOS AZULES
+end
+
+local lanzado, espera, quiere, mostrado, tapado, finDesde, rendido = nil, {}, {}, "", false, nil, nil
+local ROTULO_RETO = {"¡EQUIPO CONTRA EQUIPO!", "Esperando a los demás...", "", "L + R + SELECT: no esperar"}
+local ROTULO_RETO2 = {"¡EQUIPO CONTRA EQUIPO!", "Esperando a los demás..."}
+local function aviso(t) if WEB then _log("@aviso " .. t) end log("%s", t) end
+local function presentes()                  -- rojos y azules que estan, yo incluido
+  local r, a = {}, {}
+  for n = 1, D.MAX do if n == D.yo or D.hay(n) then local l = D.equipoDe(n) == "a" and a or r l[#l + 1] = n end end
+  return r, a
+end
+local function soltarReto()                 -- vuelve a donde estaba
+  if propio then emu:loadStateBuffer(propio, 0) end
+  fase, propio, reto, D.antesCb = nil, nil, nil, nil
+  if WEB then _log("@retofin") end
+end
+local descongelarAntes = descongelar
+function descongelar()
+  if reto and reto.parado then soltarReto() else descongelarAntes() end
+end
+function D.retar()                          -- lo pide la pagina
+  local r, a = presentes()
+  if reto or fase or D.activo then aviso("Ahora no se puede: estás en otro combate.") return end
+  if not dat() then aviso("Con este juego no se puede.") return end
+  if #r == 0 or #a == 0 then aviso("Tiene que haber alguien jugando en cada equipo.") return end
+  reto = {de = D.yo, pide = {}, desde = cont}
+  for n = 1, D.MAX do if n ~= D.yo and D.hay(n) then reto.pide[n] = false mandar(n, "V", string.pack("<I4s1", emu:romSize(), GameID)) end end
+  if WEB then _log("@retoespero") end
+end
+manejar.V = function(de, d)
+  local tam, juego = string.unpack("<I4s1", d)
+  if reto or tam ~= emu:romSize() or juego ~= GameID or not dat() then mandar(de, "N", "") return end
+  reto = {de = de}
+  if WEB then _log("@reto " .. de) end
+end
+function D.aceptar(si)
+  if not reto or reto.de == D.yo then return end
+  if si then reto.si = true else mandar(reto.de, "N", "") reto = nil end
+end
+local function parar()
+  propio = emu:saveStateBuffer(0)
+  reto.parado = true
+  emu:write32(G().gMainCallback, buscarQuieto())
+  D.rotulado = nil
+end
+function D.mirarReto()                      -- cada fotograma, mientras se espera a la gente
+  local r = reto
+  if r.de ~= D.yo then
+    if not ruta(r.de) then
+      aviso("Se ha cancelado el combate entre equipos.")
+      if r.parado then soltarReto() else reto = nil if WEB then _log("@retofin") end end
+    elseif r.parado then rotulo(ROTULO_RETO2)
+    elseif r.si and not fase and not reparto and libre() then
+      local eq = miEquipo()
+      parar()
+      fase, anfitrion = "voy", r.de
+      mandar(r.de, "E", eq)
+    end
+    return
+  end
+  if not r.parado then
+    if not fase and not reparto and libre() then r.eq = miEquipo() r.desde = cont parar() fase = "reto" end
+    return
+  end
+  rotulo(ROTULO_RETO)
+  local faltan, l = 0, {}
+  for n, v in pairs(r.pide) do if not ruta(n) then r.pide[n] = nil elseif v == false then faltan = faltan + 1 end end
+  local yaEsta = cont - r.desde > 120 and emu:getKeys() & 0x304 == 0x304 or cont - r.desde > 5400
+  if faltan > 0 and not yaEsta then return end
+  local lados, eqs = {r = {}, a = {}}, {[D.yo] = r.eq}
+  for n = 1, D.MAX do
+    if n == D.yo or r.pide[n] and r.pide[n] ~= "no" then eqs[n] = eqs[n] or r.pide[n] l[#l + 1] = n elseif r.pide[n] == false then mandar(n, "X", "") end
+  end
+  for _, n in ipairs(conAlguno(l, eqs)) do table.insert(lados[D.equipoDe(n)], n) end
+  if #lados.r == 0 or #lados.a == 0 then
+    for _, n in ipairs(l) do if n ~= D.yo then mandar(n, "X", "") end end
+    aviso("No hay combate: falta gente de uno de los equipos.")
+    soltarReto()
+    return
+  end
+  r.lados, r.eqs = lados, eqs
+  -- el propio juego lanza el combate, con su musica: se le da un guion "trainerbattle"
+  emu:loadStateBuffer(propio, 0)
+  buscarLecturas()
+  local g, c, o = G(), emu.memory.cart0, (D.casilla & ~0xFFF) + 0x400
+  for i, v in ipairs({0x5C, 3, ENTRENADOR, 0, 0, 0, 0, 0, 0, 0, 0x6C, 2}) do c:write8(o + i - 1, v) end
+  for i = 0, 3 do c:write8(o + 6 + i, 0x8000000 + o + 32 >> 8 * i & 255) end
+  c:write8(o + 32, 0xFF)
+  cartucho(true)
+  emu:write8(g.gScriptLoad + 8, 0) emu:write8(g.gScriptLoad + 9, 1) emu:write32(g.gScriptLoad + 12, 0) emu:write32(g.gScriptLoad + 16, 0x8000000 + o)
+  emu:write8(g.gScriptLoad, 0) emu:write8(g.gLockControls, 1)
+  fase, lanzado, D.reto, r.lanza = "monta", nil, true, cont
+end
+function D.montarReto()                     -- quien reta: prepara el combate y hace la foto
+  local g, a = G(), MPBattleAddress[GameID]
+  if not lanzado then
+    if emu:read32(g.gMainCallback) ~= a.initbattle + 1 then
+      if cont - reto.lanza > 900 then                                          -- no deberia pasar: se cancela y todos siguen donde estaban
+        for n in pairs(reto.eqs) do if n ~= D.yo then mandar(n, "X", "") end end
+        cartucho(false)
+        D.reto = false
+        soltarReto()
+        aviso("No se ha podido empezar el combate. Prueba otra vez.")
+      end
+      return
+    end
+    local id, nombre = miEO()
+    local tr, ta = repartir(reto.lados.r, reto.eqs), repartir(reto.lados.a, reto.eqs)
+    for _, t in ipairs({tr, ta}) do for _, e in ipairs(t) do e[3] = curado(e[3]) end end
+    lanzado = {tr, ta}
+    ponerEquipo(g.gParty, tr, id, nombre)
+    emu:write8(g.gPartyCount, #tr)
+    ponerEquipo(g.gEnemyParty, {})
+    emu:write32(g.gBattleTypeFlags, emu:read32(g.gBattleTypeFlags) | 1)
+    -- la octava medalla (solo durante este combate): asi todos obedecen, sean de quien sean y del nivel que sean
+    local m, d = QUETZAL and 0x86E or 0x827, emu:read32(g.gSaveBlock1Ptr) + (QUETZAL and 0 or MPCoopFlags[g.sGameVersion].offset)
+    emu:write8(d + m // 8, emu:read8(d + m // 8) | 1 << m % 8)
+    D.activo = true
+    return
+  end
+  if emu:read32(g.gMainCallback) == a.initbattle + 1 or emu:read8(g.gMainCallback + 0x435) & 2 == 0 then return end
+  local tr, ta = lanzado[1], lanzado[2]
+  ponerEquipo(g.gEnemyParty, ta)
+  if QUETZAL then emu:write8(g.gEnemyPartyCount, #ta) end
+  trainer = ENTRENADOR
+  local s = {}
+  for _, n in ipairs(reto.lados.r) do s[#s + 1] = string.char(n) .. "r" end
+  for _, n in ipairs(reto.lados.a) do s[#s + 1] = string.char(n) .. "a" end
+  mandarFoto(tr, ta, table.concat(s))
+  empezar()
+  D.empezarReto()
+end
+function D.empezarReto()
+  D.reto, reto, espera, quiere, mostrado, tapado, finDesde, rendido = true, nil, {}, {}, "", false, nil, nil
+  cartucho(true)
+  if WEB then _log("@retoempieza " .. D.miLado()) end
+end
+function D.miLado() for _, n in ipairs(azules) do if n == D.yo then return "a" end end return "r" end
+
+local function terminarReto(gana)           -- "r", "a" o nil (empate)
+  desviar(false)
+  cartucho(false)
+  emu:loadStateBuffer(propio, 0)
+  D.activo, D.reto, fase, propio, D.antesCb, D.ultimoReto = false, false, nil, nil, nil, gana or "x"
+  if WEB then _log("@retofin") end
+  aviso(gana == "r" and "¡Gana el equipo rojo!" or gana == "a" and "¡Gana el equipo azul!" or "El combate acaba en empate.")
+end
+
+-- ordenes de los jugadores: clase (1 atacar, 2 cambiar, 3 rendirse) | luchador << 2 | ataque o Pokemon << 4 | objetivo << 7
+function D.elegir(clase, b, n, obj) D.orden = clase | (b or 0) << 2 | (n or 0) << 4 | (obj or 0) << 7 end
+local function buf(b, cual)
+  local d = dat()
+  return (d.ptr and emu:read32(d.ptr) + (cual == "A" and 0x24 or 0x824) or d[cual]) + b * 0x200
+end
+local function contestar(b, t)              -- lo mismo que hace el juego cuando el rival ya ha decidido
+  local p, f = buf(b, "B"), G().gBattleControllerExecFlags
+  for i, v in ipairs(t) do emu:write8(p + i - 1, v) end
+  emu:write32(f, emu:read32(f) & ~(1 << b))
+  espera[b] = nil
+end
+local function monEn(b) return (b % 2 == 0 and G().gParty or G().gEnemyParty) + emu:read16(indices() + b * 2) * TAM end
+local function vivo(b) return psDe(leerMon(monEn(b))) > 0 end
+local function banquillo(b)                 -- a quien puede sacar el luchador azul b
+  local g, banco, campo = G(), {}, {}
+  local otro = b ~ 2
+  local fuera = {[emu:read16(indices() + b * 2)] = true, [emu:read16(indices() + otro * 2)] = true}
+  if emu:read8(buf(b, "A")) == 22 then fuera[emu:read8(buf(b, "A") + 2)] = true end       -- el que ya ha pedido el otro
+  if quiere[otro] and quiere[otro][1] == 2 then fuera[quiere[otro][2]] = true end
+  if D.pedido[otro] then fuera[D.pedido[otro]] = true end
+  for _, x in ipairs({b, otro}) do if vivo(x) then campo[duenosA[emu:read32(monEn(x))] or 0] = true end end
+  for i = 0, 5 do
+    local m = leerMon(g.gEnemyParty + i * TAM)
+    if not fuera[i] and vale(m) then banco[i] = heredero(duenosA[(string.unpack("<I4", m))] or 0) or 0 end
+  end
+  return next(banco) and permitidos(quienLleva(b), azules, banco, campo) or banco
+end
+local function objetivo(mov) local d = dat() return emu:read8((d.mov or MPBattleAddress[GameID].moves) + mov * d.tam + d.obj) end
+local function ataques(b)                   -- vienen en la propia pregunta
+  local t, p = {}, buf(b, "A") + 4
+  for i = 0, 3 do
+    local m = emu:read16(p + i * 2)
+    t[i] = {m = m, pp = emu:read8(p + 8 + i), max = emu:read8(p + 12 + i), elige = m > 0 and objetivo(m) == 0}
+  end
+  return t
+end
+local function deSerie(b, mov)              -- objetivo cuando no se elige
+  local o = objetivo(mov)
+  if o == 0x80 then return b ~ 2 end                                                        -- (Quetzal) al companero
+  if o & 0x12 ~= 0 then return b end
+  return vivo(0) and 0 or 2
+end
+local function obedecer(n, v)
+  local clase, b, x, obj = v & 3, v >> 2 & 3, v >> 4 & 7, v >> 7 & 3
+  if clase == 3 then rendido = D.lado(n) return end
+  if b % 2 == 0 or not espera[b] or quienLleva(b) ~= n then return end
+  if clase == 2 then if banquillo(b)[x] then quiere[b] = {2, x} end
+  elseif clase == 1 and espera[b] == 20 and x < 4 then
+    local a = ataques(b)[x]
+    if a.m == 0 or a.pp == 0 then return end
+    if not a.elige then obj = deSerie(b, a.m) elseif obj == b or not vivo(obj) then obj = vivo(0) and 0 or 2 end
+    quiere[b] = {1, x, obj}
+  end
+end
+function D.lado(n) for _, m in ipairs(azules) do if m == n then return "a" end end return "r" end
+local function comillas(t) return '"' .. t:gsub('[%c"\\]', "") .. '"' end
+local function ensenar(b)                   -- le dice a la pagina lo que se puede elegir
+  local d, t = dat(), {}
+  local function mon(i, dir, mas)
+    local m = leerMon(dir)
+    return string.format('{"i":%d,"n":%s,"ps":%d,"max":%d,"niv":%d}', i, comillas(texto(m:sub(9, 18))), psDe(m), psMax(m), nivel(m))
+  end
+  local at, ob, ba = {}, {}, {}
+  if espera[b] == 20 then
+    local l = ataques(b)
+    for i = 0, 3 do if l[i].m > 0 then at[#at + 1] = string.format('{"i":%d,"n":%s,"pp":%d,"max":%d,"elige":%s}', i, comillas(texto(emu:readRange(d.nom + l[i].m * d.largo, d.largo))), l[i].pp, l[i].max, tostring(l[i].elige)) end end
+    for _, x in ipairs({0, 2, b ~ 2}) do if vivo(x) then ob[#ob + 1] = mon(x, monEn(x)) end end
+  end
+  local l = banquillo(b)
+  for i = 0, 5 do if l[i] then ba[#ba + 1] = mon(i, G().gEnemyParty + i * TAM) end end
+  _log(string.format('@elige {"b":%d,"yo":%s,"ataques":[%s],"objetivos":[%s],"banco":[%s]}', b, mon(b, monEn(b)), table.concat(at, ","), table.concat(ob, ","), table.concat(ba, ",")))
+end
+D.pedido = {}
+function D.llevarReto(bz, f)                -- cada fotograma del combate. Devuelve true si se ha acabado
+  local g = G()
+  for _, n in ipairs(gente) do local v = bz[n][f][2] if v ~= 0 then obedecer(n, v) end end
+  local hayR, hayA = heredero(rojos[1]), heredero(azules[1])
+  if rendido or not hayR or not hayA then terminarReto((rendido == "r" or not hayR) and "a" or "r") return true end
+  local res = f > 600 and emu:read8(MPBattleAddress[GameID].outcome) or 0
+  if res ~= 0 then
+    finDesde = finDesde or f
+    if f - finDesde > 60 then terminarReto(res == 1 and "r" or res == 2 and "a" or nil) return true end
+  end
+  local eligiendo = emu:read32(g.gBattleMainFunc) & ~1 == g.HandleTurnActionSelectionState & ~1 and IsInMenu() ~= 0
+  if eligiendo then                          -- como en la Torre Batalla: sin experiencia, sin objetos y sin ventaja por medallas
+    local t = emu:read32(g.gBattleTypeFlags)
+    if t & 0x100 == 0 then emu:write32(g.gBattleTypeFlags, t | 0x100) end
+  else D.pedido = {} end
+  local ex = emu:read32(g.gBattleControllerExecFlags)
+  for b = 1, 3, 2 do
+    local orden = ex & 1 << b ~= 0 and emu:read8(buf(b, "A"))
+    local q = quiere[b]
+    if orden == 18 then contestar(b, {33, q and q[1] == 2 and 2 or 0, 0, 0})
+    elseif orden == 20 then
+      if not q then espera[b] = 20
+      elseif q[1] == 2 then contestar(b, {33, 10, 0xFF, 0xFF})                              -- atras, para cambiar de Pokemon
+      else contestar(b, {33, 10, q[2], q[3]}) quiere[b] = nil end
+    elseif orden == 22 then
+      local caso = emu:read8(buf(b, "A") + 1) & 15
+      if caso > 1 then contestar(b, {34, 6, 0, 0, 0}) quiere[b] = nil                       -- no se puede cambiar (atrapado)
+      elseif q and q[1] == 2 then contestar(b, {34, q[2], 0, 0, 0}) D.pedido[b] = q[2] quiere[b] = nil
+      elseif not next(banquillo(b)) then contestar(b, {34, 6, 0, 0, 0})
+      else espera[b] = 22 end
+    elseif not orden then espera[b] = nil end
+  end
+  if not WEB then return end
+  local m = ""
+  for b = 3, 1, -2 do if espera[b] and not quiere[b] and quienLleva(b) == D.yo then m = b .. "." .. espera[b] end end
+  if m ~= mostrado then
+    mostrado = m
+    if m == "" then _log("@elegido") else ensenar(tonumber(m:sub(1, 1))) end
+  end
+  local tapa = eligiendo and D.miLado() == "a"
+  if tapa ~= tapado then tapado = tapa _log(tapa and "@tapa" or "@destapa") end
+end
+
+D.ROTULO2 = {"¡COMBATE EN EQUIPO!", "Entras con tu equipo..."}
+D.ROTULO = {"¡COMBATE EN EQUIPO!", "Esperando a tu equipo...", "(tienen que estar libres en el mapa)", "", ROTULO_PIE}
 function D.fase() return tostring(fase) end
 callbacks:add("frame", function()
   local ok, e = xpcall(D.fotograma, debug.traceback)

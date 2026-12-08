@@ -1,5 +1,5 @@
 import {aleatorio, cual} from './aleatorio.js'
-import {AZAR, CON_GEN, leerCodigo, nuevoCodigo, reglasAzar} from './opciones.js'
+import {AZAR, CON_GEN, QUETZAL, REGIONES, leerCodigo, leerQuetzal, nuevoCodigo, reglasAzar, textoQuetzal} from './opciones.js'
 import {Red, Presentes} from './red.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
@@ -18,7 +18,9 @@ const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('rea
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 
 // ------------------------------------------------------------------ sala
-let op = leerCodigo(''), genSala = 0
+for (const [k, n0] of [['rojo', 0], ['azul', 6]]) for (let i = 1; i <= 6; i++) { const b = document.createElement('button'); b.dataset.p = n0 + i; document.querySelector('.equipo.' + k).append(b) }
+const JUEGOS = {LGPIKA: 'LGPika', ROJOFUEGO: 'Rojo Fuego', QUETZAL: 'Quetzal'}
+let op = leerCodigo(''), genSala = 0, tam = 2, juegoSala = '', reglasQ = ''       // lo ultimo, elegido en la sala para todos
 const gen = () => genSala || op.gen || 9                      // Quetzal: hasta que generacion
 let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []
 let llave = sessionStorage.llave || (sessionStorage.llave = hex(crypto.getRandomValues(new Uint8Array(12))))
@@ -32,8 +34,9 @@ function conectar() {
     visto = Date.now()
     if (data === 'pong') return
     const m = JSON.parse(data)
-    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; corte = 0; pintar(); mirarGen() }
-    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el sitio ' + m.puesto + ', en el equipo ' + (m.puesto < 3 ? 'rojo.' : 'azul.')); pintar(); if (jugando) w.send('{"t":"jugando"}') }
+    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; tam = m.tam || 2; reglasQ = m.quetzal || ''; corte = 0; const otro = (m.juego || '') !== juegoSala; juegoSala = m.juego || ''; if (puesto && !jugando && !jugadores[puesto]) puesto = 0; pintar(); mirarGen(); if (otro && !jugando) sacarJuego() }
+    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el equipo ' + (m.puesto < 7 ? 'rojo.' : 'azul.')); pintar(); if (jugando) w.send('{"t":"jugando"}') }
+    else if (m.t === 'nopuede') decir(m.k === 'tam' ? 'Hay alguien sentado en un hueco que desaparecería. Que se cambie de sitio primero.' : 'No se puede cambiar mientras alguien está jugando.')
     else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
   }
   w.onclose = e => {
@@ -63,7 +66,7 @@ function entrar(c) {
   if (!/^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/.test(c)) { decir('Ese código no vale. Son letras y números, como PIKA-7K2M9Q.'); return }
   $('codigo').value = codigo = c; op = leerCodigo(c); verOpciones(); if (rom) mirarPartida()
   if (ws) { const v = ws; ws = null; v.close() }
-  puesto = 0; genSala = 0; jugadores = {}; pintar()
+  puesto = 0; genSala = 0; tam = 2; reglasQ = ''; jugadores = {}; pintar()
   const u = new URL(location); u.searchParams.set('sala', c); history.replaceState(null, '', u)
   conectar()
 }
@@ -78,39 +81,58 @@ function presentes() {                                       // dice a los guion
   if (!M || !jugando) return
   const sinSala = corte && Date.now() - corte > 12000, {todos, nuevos} = corte && !sinSala ? {todos: ultimos, nuevos: []} : gente.mirar(sinSala ? {} : jugadores, puesto, Date.now(), red)
   if (todos === null || (todos === ultimos && !nuevos.length)) return
-  if (nuevos.length) lua(`_presentes("${[...todos].filter(n => !nuevos.includes(+n)).join('')}")`)
+  if (nuevos.length) lua(`_presentes("${[...todos].filter(n => !nuevos.includes(parseInt(n, 16))).join('')}")`)
   ultimos = todos; lua(`_presentes("${todos}")`)
 }
 setInterval(presentes, 1000)
 function pintar() {
   for (const b of document.querySelectorAll('[data-p]')) {
     const j = jugadores[b.dataset.p]
-    b.textContent = b.dataset.p + '. ' + (j ? j.nombre + (j.jugando ? ' (jugando)' : j.conectado ? '' : ' (se ha ido)') : 'Libre')
+    b.hidden = (b.dataset.p - 1) % 6 >= tam
+    b.textContent = ((b.dataset.p - 1) % 6 + 1) + '. ' + (j ? j.nombre + (j.jugando ? ' (jugando)' : j.conectado ? '' : ' (se ha ido)') : 'Libre')
     b.disabled = op.sorteo
     b.classList.toggle('mio', +b.dataset.p === puesto)
   }
   const sentados = Object.values(jugadores).filter(j => j.conectado)
   $('apuntar').hidden = !op.sorteo || !!puesto; $('sortear').hidden = !op.sorteo || !puesto
   $('sortear').disabled = sentados.length < 2 || sentados.some(j => j.jugando)
+  for (const b of document.querySelectorAll('[data-t]')) { b.classList.toggle('mio', +b.dataset.t === tam); b.setAttribute('aria-pressed', +b.dataset.t === tam); b.disabled = !puesto }
+  $('tamAyuda').textContent = {2: 'Dos por equipo: cada uno lucha con 3 Pokémon.', 3: 'Tres por equipo: cada uno lucha con 2 Pokémon.', 4: 'Cuatro por equipo: los dos primeros luchan con 2 Pokémon y los otros con 1.', 6: 'Seis por equipo: cada uno lucha con 1 Pokémon.'}[tam] + ' Si sois menos, os tocan más a cada uno.' + (puesto ? '' : ' Para cambiarlo, siéntate primero en un sitio.')
   presentes(); pintarGen()
   $('quien').textContent = 'Sala ' + codigo
   $('red').textContent = Object.keys(jugadores).filter(n => jugadores[n].jugando).map(n => jugadores[n].nombre).join(', ')
   listo()
 }
+const ajuste = (k, v) => ws.send(JSON.stringify({t: 'ajuste', k, v}))
+for (const b of document.querySelectorAll('[data-t]')) b.onclick = () => { decir(''); ajuste('tam', +b.dataset.t) }
+$('cualJuego').onchange = () => ajuste('juego', $('cualJuego').value)
+REGIONES.forEach((r, i) => $('region').add(new Option(r, i)))
+for (const {g, n, l} of QUETZAL) {
+  const d = document.createElement('details'), t = document.createElement('summary'); t.textContent = g; d.append(t)
+  l.forEach(([nom, v], i) => { const e = document.createElement('label'), x = document.createElement('select'); x.dataset.q = n + i; v.forEach((o, k) => x.add(new Option(o, k))); x.onchange = mandarReglas; e.append(nom, x); d.append(e) })
+  $('reglasQ').append(d)
+}
+const suQ = i => document.querySelector(`[data-q="${i}"]`)
+function mandarReglas() { ajuste('quetzal', textoQuetzal($('region').value, i => +suQ(i).value)) }
+$('region').onchange = mandarReglas
+$('reglasNormales').onclick = () => ajuste('quetzal', '')
 function pintarGen() {
-  const alguien = Object.values(jugadores).find(j => j.jugando)
-  $('genQuetzal').hidden = tipo !== 'QUETZAL'
-  $('gen').value = gen(); $('gen').disabled = !puesto || !!alguien
-  $('genAyuda').textContent = !puesto ? 'Para elegirlo, entra en la sala y siéntate en un sitio.' : alguien ? 'No se puede cambiar mientras alguien de la sala está jugando (' + alguien.nombre + ').'
-    : 'Vale para todos los de la sala. Para que salgan así, activad el modo aleatorio de Quetzal al empezar una partida nueva. Tampoco evolucionan a Pokémon de generaciones que no estén.'
+  const alguien = Object.values(jugadores).find(j => j.jugando), no = !puesto || !!alguien, q = leerQuetzal(reglasQ)
+  $('cualJuego').value = juegoSala; $('cualJuego').disabled = no
+  $('genQuetzal').hidden = (juegoSala || tipo) !== 'QUETZAL'
+  $('gen').value = gen(); $('gen').disabled = $('region').disabled = $('reglasNormales').disabled = no
+  $('region').value = q.region
+  for (const x of document.querySelectorAll('[data-q]')) { x.value = q.v(+x.dataset.q); x.disabled = no }
+  $('genAyuda').textContent = !puesto ? 'Para elegir, entra en la sala y siéntate en un sitio.' : alguien ? 'No se puede cambiar mientras alguien de la sala está jugando (' + alguien.nombre + ').'
+    : 'Valen para todos los de la sala al empezar una partida nueva: el juego ya no las pregunta. Una partida ya empezada sigue con las suyas.'
 }
 for (let g = 9; g; g--) $('gen').add(new Option(g === 9 ? 'de todas las generaciones (1.ª a 9.ª)' : g === 1 ? 'solo de la 1.ª generación' : 'de la 1.ª a la ' + g + '.ª generación', g))
-$('gen').onchange = () => ws.send(JSON.stringify({t: 'gen', gen: +$('gen').value}))
+$('gen').onchange = () => ajuste('gen', +$('gen').value)
 let genUsada = 0
 function mirarGen() {                                        // la han cambiado justo mientras se abria el juego
   if (jugando && tipo === 'QUETZAL' && genUsada !== gen()) { genUsada = gen(); orden('@aviso Han cambiado las generaciones de la sala. Recarga la página para jugar todos igual.') }
 }
-const listo = () => { $('jugar').disabled = !(puesto && rom) }
+const listo = () => { $('jugar').disabled = !(puesto && rom && (!juegoSala || juegoSala === tipo)) }
 $('entrar').onclick = () => entrar($('codigo').value)
 $('codigo').onkeydown = e => { if (e.key === 'Enter') entrar($('codigo').value) }
 for (const g of new Set(AZAR.map(x => x.g))) { const f = document.createElement('fieldset'), t = document.createElement('legend'); t.textContent = g; f.append(t); f.dataset.g = g; $('masAzar').append(f) }
@@ -133,13 +155,13 @@ $('apuntar').onclick = () => sentar(0)
 $('sortear').onclick = () => ws.send('{"t":"sortear"}')
 function verOpciones() {
   const l = []
-  if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates por parejas salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
+  if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates en equipo salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
   if (op.azar) l.push(...reglasAzar(op))
   if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
-  if (op.sorteo) l.push('Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».')
+  if (op.sorteo) l.push('Equipos por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
   $('reglas').replaceChildren(...l.map(t => { const x = document.createElement('li'); x.textContent = t; return x }))
-  $('comoSitio').textContent = op.sorteo ? 'Los dos del mismo equipo lucháis juntos.' : 'Elige tu sitio. Los dos del mismo equipo lucháis juntos.'
+  $('comoSitio').textContent = (op.sorteo ? '' : 'Elige tu sitio. ') + 'Los del mismo equipo lucháis juntos contra los entrenadores. Para luchar contra el otro equipo hay un botón durante la partida.'
 }
 
 // ------------------------------------------------------------------ juego y partida guardada
@@ -155,21 +177,39 @@ async function mirarPartida() {
   if (c !== cajon) return
   sav = s
   $('partida').textContent = sav ? 'Hay una partida guardada' : 'Empezarás de cero'
-  if ((op.azar || op.nuz) && tipo === 'QUETZAL') decir('En Quetzal, el Nuzlocke y el modo aleatorio se activan dentro del propio juego, al empezar una partida nueva. Poned todos lo mismo.')
+  if ((op.azar || op.nuz) && tipo === 'QUETZAL') decir('En Quetzal, el Nuzlocke y el modo aleatorio se eligen más abajo, en «Reglas de Quetzal».')
   else if ((op.azar || op.nuz) && !tipo) decir('Con este juego no funcionan el Nuzlocke ni el modo aleatorio de la sala.')
 }
 const codigo0 = () => ($('codigo').value || codigo).trim().toUpperCase()
-async function ponerJuego(datos, titulo, recordar) {
-  if (datos.length < 0x100000 || datos[0xB2] !== 0x96) { decir('Ese archivo no es un juego de Game Boy Advance (.gba).'); return }
+async function ponerJuego(datos, titulo) {
   rom = datos; sello = hex(await crypto.subtle.digest('SHA-256', datos))
-  $('juego').textContent = titulo
-  tipo = cual(datos); pintarGen()
+  tipo = cual(datos); $('juego').textContent = 'Listo: ' + (JUEGOS[tipo] || titulo); $('juego').title = titulo; pintarGen()
   await mirarPartida()
-  if (recordar) try { await guardar('rom', {titulo, datos}) } catch { decir('El navegador no tiene sitio para recordar el juego: tendrás que elegirlo cada vez.') }
   listo()
 }
+async function sacarJuego() {                                // el juego de la sala, si este navegador ya lo tiene
+  const j = juegoSala, r = j && await leer('rom' + j)
+  if (j !== juegoSala || jugando || (j && rom && tipo === j)) { listo(); return }
+  if (r) await ponerJuego(r.datos, r.titulo)
+  else if (j) { rom = tipo = null; $('juego').textContent = 'Este navegador aún no tiene ' + JUEGOS[j] + '. Añádelo una vez y ya está.'; $('partida').textContent = '' }
+  pintarGen(); listo()
+}
 $('elegir').onclick = () => $('rom').click()
-$('rom').onchange = async () => { const f = $('rom').files[0]; if (f) ponerJuego(new Uint8Array(await f.arrayBuffer()), f.name, true) }
+$('rom').onchange = async () => {
+  let ultimo
+  for (const f of $('rom').files) {
+    const datos = new Uint8Array(await f.arrayBuffer())
+    if (datos.length < 0x100000 || datos[0xB2] !== 0x96) { decir(f.name + ' no es un juego de Game Boy Advance (.gba).'); continue }
+    const k = cual(datos)
+    try { await guardar('rom' + (k || ''), {titulo: f.name, datos}) } catch { decir('El navegador no tiene sitio para recordar el juego: tendrás que añadirlo cada vez.') }
+    if (!juegoSala || juegoSala === k) ultimo = [datos, f.name]
+    else decir('Añadido ' + (JUEGOS[k] || f.name) + '. Pero en esta sala jugáis a ' + JUEGOS[juegoSala] + '.')
+  }
+  $('rom').value = ''
+  if (!ultimo) return
+  await ponerJuego(...ultimo)
+  if (!juegoSala && tipo && puesto) ajuste('juego', tipo)
+}
 $('traer').onclick = () => rom ? $('sav').click() : decir('Primero elige el juego.')
 $('sav').onchange = async () => {
   const f = $('sav').files[0]; if (!f) return
@@ -179,7 +219,12 @@ $('sav').onchange = async () => {
   sav = new Uint8Array(await f.arrayBuffer()); await guardar('sav' + cajon, sav)
   $('partida').textContent = 'Partida traída: ' + f.name
 }
-leer('rom').then(r => { if (r && !rom) ponerJuego(r.datos, r.titulo, false) }).catch(() => {})
+leer('rom').then(async r => {                                // (antes solo se recordaba un juego)
+  if (!r) return
+  const k = cual(r.datos)
+  if (k && !await leer('rom' + k)) await guardar('rom' + k, r)
+  if (!rom && (!juegoSala || juegoSala === k)) await ponerJuego(r.datos, r.titulo)
+}).catch(() => {})
 
 function copiaGuardada() {
   const p = M._malloc(4), n = M._web_guardada(p), d = M.HEAPU32[p >> 2]
@@ -200,7 +245,7 @@ async function vigilarPartida() {                            // se guarda cuando
 }
 $('bajar').onclick = () => {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([copiaGuardada()])); a.download = $('juego').textContent.replace(/\.gba$/i, '') + '.sav'
+  a.href = URL.createObjectURL(new Blob([copiaGuardada()])); a.download = $('juego').title.replace(/\.gba$/i, '') + '.sav'
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
@@ -232,7 +277,7 @@ $('jugar').onclick = async () => {
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
-    lua(`GENERACION=${genUsada = gen()} NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    lua(`GENERACION=${genUsada = gen()} REGLASQ="${reglasQ || textoQuetzal(0, () => undefined)}" NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
   lienzo = $('pantalla').getContext('2d'); img = lienzo.createImageData(240, 160)
@@ -250,6 +295,13 @@ function orden(t) {                                          // avisos de los gu
   if (t === '@lucha') lucha = true
   else if (t === '@mapa') lucha = false
   else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
+  else if (t === '@poniendoreglas') { poniendo = true; tapa('Poniendo las reglas de la sala…') }
+  else if (t === '@listoreglas') { poniendo = false; setTimeout(() => { if (!poniendo) tapa('') }, 500) }
+  else if (t.startsWith('@reto')) avisoReto(t)
+  else if (t.startsWith('@elige ')) elegir(JSON.parse(t.slice(7)))
+  else if (t === '@elegido') cuadro()
+  else if (t === '@tapa') { congelada = true; tapa('') }
+  else if (t === '@destapa') { congelada = false; tapa(''); cuadro() }
   else if (t.startsWith('@nuz ')) {
     const i = t.indexOf('\n'), [, n, z] = t.slice(0, i).split(' ')
     $('nuz').textContent = `Nuzlocke: ${n} ${n === '1' ? 'caído' : 'caídos'}, ${z} ${z === '1' ? 'zona usada' : 'zonas usadas'}`
@@ -257,6 +309,46 @@ function orden(t) {                                          // avisos de los gu
     guardar('nuz' + cajon, t.slice(i + 1)).catch(() => {})
   }
 }
+// ------------------------------------------------------------------ equipo contra equipo
+// El equipo azul elige en un cuadro encima del juego (con las mismas teclas, el mando, el raton o el dedo). Mientras se eligen los ataques, su imagen
+// se queda parada, para que no vean lo que escogen los rojos
+let poniendo = false, congelada = false, atras = null
+const tapa = t => { $('tapa').textContent = t; $('tapa').hidden = !t }
+function cuadro(titulo, ops, volver) {                       // ops: [texto, detalle, funcion].  Sin nada: lo cierra
+  $('cuadro').hidden = !titulo; atras = volver || null
+  if (!titulo) { $('cuadro').replaceChildren(); return }
+  const h = document.createElement('h4'), d = document.createElement('div'); h.textContent = titulo; d.className = 'ops'
+  for (const [t, det, f] of ops) { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = t; if (det) { s.textContent = det; b.append(s) } b.disabled = !f; b.onclick = f; d.append(b) }
+  $('cuadro').replaceChildren(h, d); teclas = toque = 0
+  d.querySelector('button:not(:disabled)')?.focus()
+}
+function teclaCuadro(k) {                                    // true: esa pulsacion era para el cuadro
+  if ($('cuadro').hidden) return false
+  const l = [...$('cuadro').querySelectorAll('button:not(:disabled)')], i = Math.max(0, l.indexOf(document.activeElement)), mueve = {4: 1, 5: -1, 6: -2, 7: 2}[k]
+  if (mueve) l[Math.min(l.length - 1, Math.max(0, i + mueve))]?.focus()
+  else if (k === 0) l[i]?.click()
+  else if (k === 1) atras?.()
+  return true
+}
+const ps = m => `Nv. ${m.niv} · ${m.ps}/${m.max} PS`
+function elegir(e) {
+  const manda = (c, n, o = 0) => { lua(`Duo.elegir(${c},${e.b},${n},${o})`); cuadro() }
+  const cambiar = volver => cuadro(e.ataques.length ? '¿A quién sacas en vez de ' + e.yo.n + '?' : e.yo.n + ' no puede seguir. ¿A quién sacas?', [...e.banco.map(m => [m.n, ps(m), () => manda(2, m.i)]), ...(volver ? [['Atrás', '', volver]] : [])], volver)
+  const principio = () => cuadro(`¿Qué hace ${e.yo.n}? (${e.yo.ps}/${e.yo.max} PS)`, [
+    ...e.ataques.map(a => [a.n, `PP ${a.pp}/${a.max}`, a.pp ? () => a.elige && e.objetivos.length > 1 ? cuadro(a.n + ': ¿a quién?', [...e.objetivos.map(m => [m.n + (m.i % 2 ? ' (tu equipo)' : ''), ps(m), () => manda(1, a.i, m.i)]), ['Atrás', '', principio]], principio) : manda(1, a.i, e.objetivos[0]?.i) : null]),
+    ...(e.banco.length ? [['Cambiar de Pokémon', '', () => cambiar(principio)]] : [])])
+  if (e.ataques.length) principio(); else cambiar()
+}
+function avisoReto(t) {
+  const [o, n] = t.split(' '), quien = jugadores[n]?.nombre || 'Alguien'
+  if (o === '@reto') cuadro(quien + ' propone un combate: equipo rojo contra equipo azul', [['Aceptar', 'Es amistoso: no pierdes nada', () => { lua('Duo.aceptar(true)'); cuadro() }], ['Ahora no', '', () => { lua('Duo.aceptar(false)'); cuadro() }]])
+  else if (o === '@retono') orden('@aviso ' + quien + ' no puede o no quiere luchar ahora.')
+  else if (o === '@retoespero') orden('@aviso Se lo hemos preguntado a todos. El combate empieza cuando contesten.')
+  else if (o === '@retoempieza') { cuadro(); $('rendirse').hidden = false; $('retar').hidden = true }
+  else if (o === '@retofin') { congelada = false; tapa(''); cuadro(); $('rendirse').hidden = true; $('retar').hidden = false }
+}
+$('retar').onclick = () => { $('retar').blur(); lua('Duo.retar()') }
+$('rendirse').onclick = () => { $('rendirse').blur(); if (confirm('¿Seguro? Si te rindes, gana el otro equipo.')) lua('Duo.elegir(3)') }
 function cartel() {
   $('cartel').textContent = carteles[0]; $('cartel').hidden = false
   setTimeout(() => { carteles.shift(); if (carteles.length) cartel(); else $('cartel').hidden = true }, 6000)
@@ -286,7 +378,7 @@ function tic() {
 }
 function dibujar() {
   requestAnimationFrame(dibujar)
-  if (!nuevo) return
+  if (!nuevo || congelada) return
   nuevo = false
   const p = M._web_video(); img.data.set(M.HEAPU8.subarray(p, p + 153600))
   for (let i = 3; i < 153600; i += 4) img.data[i] = 255
@@ -328,21 +420,24 @@ $('ventanaTeclas').addEventListener('keydown', e => {
 })
 $('ventanaTeclas').addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault() })      // que soltar el espacio no vuelva a pulsar el boton
 verTeclas()
-addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
+addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); if (teclaCuadro(MAPA[e.code])) return; teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
 addEventListener('keyup', e => { if (e.code in MAPA) teclas &= ~(1 << MAPA[e.code]) })
 addEventListener('blur', () => { teclas = 0 })
 for (const b of document.querySelectorAll('[data-k]')) {
   const k = 1 << b.dataset.k
-  b.onpointerdown = e => { e.preventDefault(); teclas |= k; toque |= k }
+  b.onpointerdown = e => { e.preventDefault(); if (teclaCuadro(+b.dataset.k)) return; teclas |= k; toque |= k }
   b.onpointerup = b.onpointercancel = b.onpointerleave = () => { teclas &= ~k }
   b.oncontextmenu = e => e.preventDefault()
 }
+let mandoAntes = 0
 function mando() {
   let t = 0
   for (const g of navigator.getGamepads?.() || []) if (g) {
     const b = i => g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0
     t |= (b(0) && 1) | (b(1) || b(2) ? 2 : 0) | (b(8) && 4) | (b(9) && 8) | (b(15) || x > .5 ? 16 : 0) | (b(14) || x < -.5 ? 32 : 0) | (b(12) || y < -.5 ? 64 : 0) | (b(13) || y > .5 ? 128 : 0) | (b(5) && 256) | (b(4) && 512)
   }
+  const nuevas = t & ~mandoAntes; mandoAntes = t
+  if (!$('cuadro').hidden) { for (let k = 0; k < 8; k++) if (nuevas & 1 << k) teclaCuadro(k); return 0 }
   return t
 }
 let callado = false

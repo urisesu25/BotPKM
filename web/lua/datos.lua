@@ -105,7 +105,7 @@ local function repartir()
   t.nombre = NOMBRE_JUGADOR or ("J" .. D.yo)
   grupo[D.yo] = t
   local d = string.pack("<s1I4I4I4I4I4", t.nombre, t.atrapados, t.rivales, t.mios, t.entrenadores, t.medallas)
-  for n = 1, 4 do if n ~= D.yo and D.hay(n) then D.mandar(n, "D", d) end end
+  for n = 1, D.MAX do if n ~= D.yo and D.hay(n) then D.mandar(n, "D", d) end end
 end
 
 -- ------------------------------------------------------------------ escribir con la letra del juego
@@ -208,13 +208,14 @@ local function pintar(n)
   local l = {{6, 34, (FINAL and "¡CAMPEÓN! " or "") .. p[1]}, {204, 34, "< " .. n .. "/" .. #ps .. " >", true}}
   if p.grupo then
     for i, t in ipairs({"Atrap.", "Derrot.", "Debil.", "Entren."}) do l[#l + 1] = {60 + i * 38, 52, t, true, 0} end
-    local y = 66
-    for j = 1, 4 do
+    local y, cuantos = 66, 0
+    for _ in pairs(grupo) do cuantos = cuantos + 1 end
+    for j = 1, D.MAX do
       local x = grupo[j]
       if x then
         l[#l + 1] = {6, y, x.nombre}
         for i, v in ipairs({x.atrapados, x.rivales, x.mios, x.entrenadores}) do l[#l + 1] = {60 + i * 38, y, tostring(v), true} end
-        y = y + 16
+        y = y + (cuantos > 5 and 8 or 16)
       end
     end
   else
@@ -284,6 +285,7 @@ callbacks:add("frame", function()
   n = n + 1
   local ok, e = xpcall(function()
     if sb1() < 0x2000000 or sb2() < 0x2000000 then return end
+    if D.reto then psMio, enLucha, mapa = {}, false, 0 return end                     -- equipo contra equipo: es amistoso, no cuenta
     contar()
     if not D.activo then ficha() end
     if n % 300 == 0 then repartir() end

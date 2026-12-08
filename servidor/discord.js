@@ -1,11 +1,12 @@
 // El bot de Discord: /sala crea una sala con sus opciones y da el enlace. Discord llama aqui; no hay ningun programa encendido.
-import {AZAR, CON_GEN, leerCodigo, nuevoCodigo, reglasAzar} from '../web/opciones.js'
+import {AZAR, CON_GEN, cambiosQuetzal, leerCodigo, nuevoCodigo, reglasAzar, textoQuetzal} from '../web/opciones.js'
 const JSONR = d => new Response(JSON.stringify(d), {headers: {'content-type': 'application/json'}})
 const bytes = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16))
 export const COMANDO = {
-  name: 'sala', description: 'Crea una sala para jugar a Pokémon en pareja', options: [
+  name: 'sala', description: 'Crea una sala para jugar a Pokémon en equipo', options: [
     {type: 3, name: 'juego', description: 'El juego que vais a usar (cada uno con el suyo, de su ordenador)', required: true, choices: ['LGPika', 'Rojo Fuego', 'Quetzal'].map(x => ({name: x, value: x}))},
-    {type: 3, name: 'equipos', description: 'Cómo se hacen las parejas', choices: [{name: 'Cada uno elige sitio', value: 'elegir'}, {name: 'Por sorteo', value: 'sorteo'}]},
+    {type: 3, name: 'equipos', description: 'Cómo se hacen los equipos', choices: [{name: 'Cada uno elige sitio', value: 'elegir'}, {name: 'Por sorteo', value: 'sorteo'}]},
+    {type: 4, name: 'huecos', description: 'Huecos en cada equipo (si no, 2)', choices: [2, 3, 4, 6].map(x => ({name: String(x), value: x}))},
     {type: 5, name: 'nuzlocke', description: 'El Pokémon que cae no vuelve, y solo una captura por zona'},
     {type: 3, name: 'aleatorio', description: 'Pokémon salvajes y de entrenadores cambiados al azar', choices: [{name: 'Sí, iguales para todos', value: 'A'}, {name: 'Sí, distintos para cada uno', value: 'D'}]},
     {type: 4, name: 'generacion', description: 'Hasta qué generación salen Pokémon al azar (también en el aleatorio de Quetzal)', choices: CON_GEN.map(g => ({name: 'Hasta la ' + g + '.ª', value: g}))},
@@ -55,9 +56,10 @@ export async function discord(q, env, origen) {
   const o = Object.fromEntries((i.data.options || []).map(x => [x.name, x.value])), quetzal = o.juego === 'Quetzal'
   const azar = !quetzal && {A: 'A', D: 'D'}[o.aleatorio] || ''
   const codigo = nuevoCodigo(azar, x => o[x.bot] ?? x.si, o.nuzlocke && !quetzal, o.equipos === 'sorteo', azar || quetzal ? o.generacion || 0 : 0)
-  const reglas = [o.equipos === 'sorteo' ? 'Parejas por sorteo: apuntaos todos y pulsad «Sortear equipos».' : 'Cada uno elige su sitio: 1 y 2 son pareja, 3 y 4 son pareja.']
-  if (quetzal) reglas.push('Si activáis el aleatorio del juego: los iniciales evolucionan dos veces' + (o.generacion ? ', y solo salen Pokémon hasta la ' + o.generacion + '.ª generación.' : '.'))
-  if (quetzal && (o.nuzlocke || o.aleatorio)) reglas.push('En Quetzal, el Nuzlocke y el modo aleatorio se activan dentro del propio juego, al empezar una partida nueva. Poned todos lo mismo.')
+  const tam = o.huecos || 2, qz = quetzal ? textoQuetzal(0, i => i === 18 && o.nuzlocke || o.aleatorio && [0, 1, 3, 4].includes(i) ? 1 : undefined) : ''
+  try { await env.SALAS.get(env.SALAS.idFromName(codigo)).prepara({tam, juego: {LGPika: 'LGPIKA', 'Rojo Fuego': 'ROJOFUEGO', Quetzal: 'QUETZAL'}[o.juego] || '', quetzal: qz}) } catch (e) { console.error(e) }
+  const reglas = [`Equipos rojo y azul, con ${tam} huecos cada uno. ` + (o.equipos === 'sorteo' ? 'Van por sorteo: apuntaos todos y pulsad «Sortear equipos».' : 'Cada uno elige su sitio.')]
+  if (quetzal) reglas.push(...cambiosQuetzal(qz), ...(o.generacion && o.aleatorio ? ['Al azar, solo salen Pokémon hasta la ' + o.generacion + '.ª generación.'] : []), 'En la página podéis cambiar la región y todas las demás reglas antes de jugar.')
   else {
     if (o.nuzlocke) reglas.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
     if (o.aleatorio) reglas.push(o.aleatorio === 'D' ? 'Aleatorio: cada jugador tiene sus propios Pokémon cambiados.' : 'Aleatorio: Pokémon cambiados al azar, los mismos para todos los de la sala.')
@@ -65,7 +67,7 @@ export async function discord(q, env, origen) {
   }
   return JSONR({type: 4, data: {
     allowed_mentions: {parse: []},
-    embeds: [{title: 'Sala ' + codigo + ' · ' + o.juego, color: 0xFFCF3F, description: reglas.map(x => '• ' + x).join('\n') + '\n\nEntrad, elegid el juego de vuestro ordenador y pulsad «Jugar». Hasta 4 jugadores; el sitio 1, el primero.'}],
+    embeds: [{title: 'Sala ' + codigo + ' · ' + o.juego, color: 0xFFCF3F, description: reglas.map(x => '• ' + x).join('\n') + '\n\nEntrad, sentaos y pulsad «Jugar». La primera vez, cada uno añade el juego desde su ordenador. Que el sitio 1 del equipo rojo entre primero.'}],
     components: [{type: 1, components: [{type: 2, style: 5, label: 'Entrar en la sala', url: origen + '/?sala=' + codigo}]}],
   }})
 }

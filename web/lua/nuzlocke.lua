@@ -39,6 +39,7 @@ local function cuantos() return math.min(emu:read8(g.gPartyCount), 6) end
 
 local antes, mapa, enLucha, resultado, rival, zona, avisado, conPareja, nuevos = {}, 0, false, 0, 0, 0, false, false, {}
 local function paso()
+  if D.reto then antes, mapa, enLucha = {}, 0, false return end          -- equipo contra equipo: es amistoso, no cuenta
   if not D.activo and D.fase() == "nil" and N.id and emu:read32(emu:read32(g.gSaveBlock2Ptr) + 10) ~= N.id and IsInMenu() ~= 0 then antes = {} mapa = 0 return end
   for i = 0, 5 do                                        -- quien acaba de caer (en combate, o por veneno andando)
     local d = g.gParty + i * 100

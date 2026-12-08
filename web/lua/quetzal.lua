@@ -23,7 +23,7 @@ callbacks:add("frame", function()
   local t = leer()
   if t and t == antes and (t ~= mia or n % 240 == 0) then            -- dos veces igual: no es un momento de cambio
     mia = t
-    for k = 1, 4 do if k ~= D.yo and D.hay(k) then D.mandar(k, "K", t) end end
+    for k = 1, D.MAX do if k ~= D.yo and D.hay(k) then D.mandar(k, "K", t) end end
   end
   antes = t
 end)
@@ -149,3 +149,45 @@ end
 local puesto
 callbacks:add("frame", function() if not puesto and MPCompat.Skins then puesto = ajustar() end end)
 function MPInicialesVer() return tostring(puesto) end
+
+-- Partida nueva: las reglas y la region se eligen en la web (REGLASQ: region y una letra por regla). Al llegar a esas dos pantallas del
+-- juego, se rellenan y se aceptan solas
+local REGION, MENU, LISTA, REGLAS = 0x82B4675, 0x802CB79, 0x203EE68, 0x828B621
+local nueva, pantalla, t, pulsada, listo = false, 0, 0, nil, false
+local function pulsar(b) pulsada = {b, 6} end
+local A, DER, ARR, R = 0, 4, 6, 8
+callbacks:add("frame", function()
+  if not REGLASQ or #REGLASQ ~= 76 or not MPCompat.Skins then return end
+  local cb = emu:read32(0x3002664)
+  if cb ~= pantalla then
+    pantalla, t = cb, 0
+    if cb == MENU then nueva = true elseif cb ~= REGION and cb ~= REGLAS then if listo then listo = false _log("@listoreglas") end if IsInMenu() == 0 then nueva = false end end
+  end
+  t = t + 1
+  if not nueva then return end
+  if cb == REGION then
+    local r = tonumber(REGLASQ:sub(1, 1))
+    if r > 2 then return end
+    if not listo then listo = true _log("@poniendoreglas") end
+    if t >= 60 and t % 30 == 0 then
+      local k = (t - 60) // 30
+      if k < r then pulsar(DER) elseif k == r then pulsar(A) end
+    end
+  elseif cb == REGLAS then
+    if not listo then listo = true _log("@poniendoreglas") end
+    if t < 40 then return end
+    local p = emu:read32(LISTA)
+    if p >> 24 ~= 2 then return end
+    for i = 0, 74 do emu:write8(p + 1 + i, tonumber(REGLASQ:sub(i + 2, i + 2), 36)) end
+    if t % 50 == 0 then
+      local k = t // 50
+      if k <= 5 then pulsar(R) elseif k == 6 then pulsar(ARR) elseif k == 7 then pulsar(A) end
+    end
+  end
+end)
+callbacks:add("keysRead", function()
+  if not pulsada then return end
+  emu:addKey(pulsada[1])
+  pulsada[2] = pulsada[2] - 1
+  if pulsada[2] == 0 then pulsada = nil end
+end)

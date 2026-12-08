@@ -46,3 +46,100 @@ export function reglasAzar(o, rojo) {
   if (!o.legendarios) l.unshift('Sin legendarios salvajes ni en los entrenadores' + (o.fijos && rojo ? '' : '. Los que esperan en su sitio, como Mewtwo, ' + (o.fijos && rojo === undefined ? 'solo siguen en LGPika' : 'siguen ahí')))
   return l.map(x => x + '.')
 }
+// Reglas de Quetzal, en el mismo orden que su menu de partida nueva. n: posicion de la primera en la memoria del juego. Cada regla: [nombre, valores, el de siempre]
+export const QUETZAL = [
+  {g: 'Aleatorio', n: 0, l: [
+    ['Modo aleatorio', ['No', 'Sí'], 0],
+    ['Pokémon inicial', ['No', 'Al azar'], 0],
+    ['Iniciales para elegir', ['Uno', 'Tres', 'La lista completa'], 2],
+    ['Pokémon salvajes', ['No', 'Al azar'], 0],
+    ['Pokémon de entrenadores', ['No', 'Al azar'], 0],
+    ['Pokémon estáticos', ['No', 'Al azar'], 0],
+    ['Huevos', ['No', 'Al azar'], 0],
+    ['De fuerza parecida', ['Sí', 'No'], 0],
+    ['Incluir legendarios', ['No', 'Sí'], 0],
+    ['Tipos', ['No', 'Al azar'], 0],
+    ['Movimientos', ['No', 'Al azar'], 0],
+    ['Habilidades', ['No', 'Al azar'], 0],
+    ['Evoluciones', ['No', 'Al azar'], 0],
+    ['Capacidad de evolucionar', ['No', 'Al azar'], 0],
+    ['Tabla de tipos', ['No', 'Al azar'], 0],
+    ['Objetos', ['No', 'Al azar'], 0],
+    ['Modo caos (no recomendado)', ['No', 'Sí'], 0],
+  ]},
+  {g: 'Nuzlocke', n: 18, l: [
+    ['Nuzlocke', ['No', 'Normal', 'Difícil: perder borra la región'], 0],
+    ['Vidas', ['Ilimitadas', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25'], 0],
+    ['No contar los repetidos', ['Sí', 'No'], 0],
+    ['Capturar siempre los shiny', ['Sí', 'No'], 1],
+    ['Capturar siempre los radiantes', ['Sí', 'No'], 1],
+    ['Ocultar salvajes hasta el primer encuentro', ['Sí', 'No'], 0],
+    ['Combates coop del juego', ['Sí', 'No'], 0],
+    ['Intercambios', ['Sí', 'No'], 1],
+    ['Motes obligatorios', ['Sí', 'No'], 1],
+    ['Los debilitados', ['Van al PC', 'Se liberan'], 0],
+    ['Revivir uno con cada medalla', ['Sí', 'No'], 1],
+  ]},
+  {g: 'Desafíos', n: 30, l: [
+    ['Dificultad', ['Muy fácil', 'Fácil', 'Normal', 'Difícil', 'Muy difícil'], 2],
+    ['Equipos de los gimnasios', ['Normales', 'Con legendarios'], 0],
+    ['Escalado de nivel de los rivales', ['Automático', 'Sí', 'No'], 0],
+    ['Cambiar la dificultad', ['Con restricciones', 'Se ajusta sola', 'Cuando quieras'], 0],
+    ['Monotipo', ['Normal', 'Lucha', 'Volador', 'Veneno', 'Tierra', 'Roca', 'Bicho', 'Fantasma', 'Acero', 'Fuego', 'Agua', 'Planta', 'Eléctrico', 'Psíquico', 'Hielo', 'Dragón', 'Siniestro', 'Hada', 'Al azar', 'Ninguno'], 19],
+    ['Solo shiny', ['No', 'Sí'], 0],
+    ['Solo radiantes', ['No', 'Sí'], 0],
+    ['Modo espejo', ['No', 'Equipo del rival', 'Con mi equipo'], 0],
+    ['Equipo al azar', ['No', 'Sí'], 0],
+    ['Límite de equipo', ['No', '5', '4', '3', '2', '1'], 0],
+    ['Límite de nivel', ['No', 'Normal', 'Difícil'], 1],
+    ['Objetos en combate', ['Sí', 'No'], 0],
+    ['Límite de evolución', ['No', 'Solo una', 'No evolucionan'], 0],
+  ]},
+  {g: 'Pokémon', n: 44, l: [
+    ['Variedad de salvajes', ['Completa tras la Liga', 'Desde el principio'], 1],
+    ['Restricción', ['Estándar', 'Al azar'], 0],
+    ['Pokémon ocultos', ['No aparecen', 'Siempre los mismos', 'Van cambiando'], 1],
+    ['Legendarios', ['Ocultos', 'Visibles'], 0],
+    ['Salvajes de dos en dos', ['No', 'Sí'], 1],
+    ['Probabilidad de shiny', ['Muy baja', 'Baja', 'Normal', 'Alta', 'Muy alta', 'Siempre'], 2],
+    ['Probabilidad de radiante', ['Muy baja', 'Baja', 'Normal', 'Alta', 'Muy alta', 'Siempre'], 2],
+    ['Ubicaciones en la Pokédex', ['Al verlos', 'Todas tras la Liga', 'Todas desde el principio'], 0],
+  ]},
+  {g: 'Más rápido', n: 53, l: [
+    ['Dinero al empezar', ['10.000', '100.000', '1.000.000', '10.000.000', '100.000.000', '500.000.000', '999.999.999'], 0],
+    ['Subir de nivel gratis', ['No', 'Sí'], 0],
+    ['Editar IV, EV y naturaleza gratis', ['No', 'Sí'], 0],
+    ['Tutores gratis', ['No', 'Sí'], 0],
+    ['Tienda extra', ['No', 'Sí'], 0],
+    ['Captura segura', ['No', 'Sí'], 0],
+  ]},
+  {g: 'Varios', n: 60, l: [
+    ['Trucos', ['No', 'Sí'], 0],
+    ['Repartir experiencia', ['Al completar la Liga', 'Desde el principio'], 1],
+    ['Multiplicar experiencia', ['No', 'Al completar la Liga', 'Desde el principio'], 0],
+    ['Teletransporte', ['Con la medalla de Vuelo', 'Al completar la Liga', 'Desde el principio'], 0],
+    ['Reaparecen los objetos', ['Al completar la Liga', 'Desde el principio'], 1],
+    ['Se recuperan los objetos equipados', ['No', 'Al completar la Liga', 'Desde el principio'], 1],
+    ['Revanchas', ['Al completar la Liga', 'Desde el principio'], 0],
+    ['El PC portátil cura', ['Al completar la Liga', 'Desde el principio'], 0],
+    ['Los entrenadores te curan', ['No', 'Al completar la Liga', 'Desde el principio'], 0],
+    ['Combatir con ayudantes', ['No', 'Sí'], 1],
+    ['Movimientos de tutor', ['Con las medallas', 'Desde el principio'], 0],
+    ['Megaevoluciones', ['Una por combate', 'Permanentes'], 0],
+    ['Bicicleta', ['Según la historia', 'Desde el principio'], 0],
+    ['Maximuñequera', ['Tras la historia', 'Desde el principio'], 0],
+    ['Orbe Teracristal', ['Tras la historia', 'Desde el principio'], 0],
+  ]},
+]
+export const REGIONES = ['Kanto', 'Johto', 'Hoenn', 'La que quiera cada uno']
+// en un texto: region y una letra por regla, segun su posicion
+export function textoQuetzal(region, valor) {
+  const t = Array(75).fill('0')
+  for (const {n, l} of QUETZAL) l.forEach((r, i) => { t[n + i] = (valor(n + i) ?? r[2]).toString(36) })
+  return region + t.join('')
+}
+export function leerQuetzal(t) {
+  const bien = /^[0-3][0-9a-z]{75}$/.test(t || '')
+  return {region: bien ? +t[0] : 0, v: i => { for (const {n, l} of QUETZAL) if (i >= n && i < n + l.length) { const x = bien ? parseInt(t[i + 1], 36) : NaN; return x < l[i - n][1].length ? x : l[i - n][2] } return 0 }}
+}
+export const cambiosQuetzal = t => { const q = leerQuetzal(t); return ['Región: ' + REGIONES[q.region].toLowerCase().replace(/^[kjh]/, x => x.toUpperCase()), ...QUETZAL.flatMap(({n, l}) => l.flatMap((r, i) => q.v(n + i) === r[2] ? [] : [r[0] + ': ' + r[1][q.v(n + i)].toLowerCase()]))].map(x => x + '.') }
