@@ -11,7 +11,7 @@ Pokémon en equipo: hasta 12 amigos por el mismo mapa, desde el navegador. Los d
 ## Equipos
 
 - En la sala se eligen los huecos de cada equipo: 2, 3, 4 o 6. Los 6 Pokémon del combate se reparten entre quienes estén: 3 cada uno si son dos, 1 cada uno si son seis.
-- **Equipo contra equipo**: botón «Retar al otro equipo». Es un combate doble amistoso: todos empiezan curados y al acabar cada uno sigue como estaba. Los rojos eligen en el menú del juego y los azules en un cuadro de la página.
+- **Equipo contra equipo**: botón «Retar al otro equipo». Es un combate doble amistoso: todos empiezan curados y al acabar cada uno sigue como estaba. Los dos equipos eligen en los menús del propio juego.
 
 ## Opciones
 
@@ -26,3 +26,18 @@ En la página hay un control de volumen y una ventana para elegir las teclas; se
 Para probarlo en local: `npm install` y `npm start`.
 
 Los combates de la historia (rival, líderes, jefes) que se ganan ayudando al compañero no se repiten: al llegar a ese rival, el juego sigue como si lo acabaras de ganar, con su escena, su medalla y su premio. La lista se guarda en el navegador junto a la partida. También vale en la Liga al volver a intentarla, y en Quetzal en sus tres regiones (Hoenn, Johto y Kanto).
+
+## Guardado
+
+Además de guardar desde el juego, la página guarda sola cada minuto cuando el jugador está por el mapa (`web/guarda.js`), y deja elegir con qué partida seguir (`web/partidas.js`).
+
+## Canjes de Twitch
+
+Los espectadores de un canal cambian sus puntos del canal por ayudas (Poké Balls, Superpoción, curar, una vida) o faenas (dejar a uno a 1 PS, encuentro forzado, horda, matar a uno). Se aplican cuando quien juega está andando por el mapa; si alguno no se puede cumplir, se devuelven los puntos.
+
+- `web/twitch.js` habla con Twitch desde el navegador; nuestro servidor nunca ve la llave de la cuenta. Hace falta poner en `APLICACION` el Client ID de una aplicación de tipo público registrada en https://dev.twitch.tv/console. Sin él solo funcionan los botones de prueba.
+- `web/lua/twitch.lua` hace los canjes dentro del juego. `web/twitchpanel.js` es la ventana de la página.
+- `web/obs.html` es la capa de avisos: en OBS, una fuente Navegador con el enlace que da la página.
+- Para enseñar el equipo con [Nuzlocke Overlay](https://github.com/pokejgameryt-ship-it/nuzlocke-overlay), un programa aparte, la página puede ir dejando una copia de la partida en un `.sav` (Chrome o Edge; ese programa no entiende las de Quetzal).
+
+Probado con un Twitch simulado; falta probarlo en un canal real.

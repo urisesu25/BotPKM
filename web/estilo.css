@@ -46,3 +46,16 @@ dialog{background:var(--p);color:var(--t);border:1px solid #45586a;border-radius
 #misJuegos{list-style:none;margin:12px 0 0;padding:0;font-size:14px}#misJuegos li{padding:2px 0;color:var(--s)}#misJuegos .m1{color:#7fd68a}#misJuegos .m2{color:#ff9a8f}
 #faltan{margin:12px 0 0;padding:8px 12px;border-radius:8px;background:var(--f);border-left:4px solid var(--a);font-size:14px}
 .arrastrando #soltar{outline:3px dashed var(--a);outline-offset:-3px}.equipo button small{display:block;font-weight:400}
+#tusPartidas{margin-top:18px}#tusPartidas h3{font-size:16px}#partidas,#otras{list-style:none;margin:0;padding:0}#partidas li,#otras li{margin:0 0 8px}.partida{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#2b3b4a;color:var(--t);overflow-wrap:anywhere}
+.partida.mio{background:var(--a);color:#1d1600}.partida img{width:96px;aspect-ratio:3/2;border-radius:6px;flex:none;image-rendering:pixelated}.partida small{display:block;font-weight:400}#partidas .fila button{padding:6px 12px;font-size:14px}
+#turno{position:absolute;top:8px;right:8px;margin:0;background:#16202ae6;border-radius:8px;padding:6px 12px;font-size:14px}
+#ventanaTwitch { width: min(560px, 94vw) }
+#ventanaTwitch h3 { margin: 1.1em 0 .4em }
+.twLista > div { display: grid; grid-template-columns: auto 1fr 6.5rem auto; gap: .6rem; align-items: center; padding: .25rem .5rem; border-left: 4px solid #4caf6d; margin: .3rem 0 }
+.twLista > .mala { border-color: #e0574c }
+.twLista label { margin: 0 }
+.twLista input[type=checkbox] { width: 18px; height: 18px; margin: 0 }
+.twLista input[type=number], .twLista button { padding: 6px 10px }
+.twLista input[type=number] { width: 100%; box-sizing: border-box }
+.twCodigo { font-size: 2rem; font-weight: 800; letter-spacing: .15em; margin: .3em 0 }
+.twEstado { font-weight: 600 }

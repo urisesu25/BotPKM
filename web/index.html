@@ -38,7 +38,7 @@
         <div class="equipo rojo"><h3>Equipo rojo</h3></div>
         <div class="equipo azul"><h3>Equipo azul</h3></div>
       </div>
-      <p class="ayuda">El sitio 1 del equipo rojo tiene que estar ocupado: es quien lleva el mapa. Que entre primero.</p>
+      <p class="ayuda">Da igual el sitio y quién entre primero. Os veréis cuando los dos estéis andando por el mismo mapa del juego; tarda unos segundos.</p>
     </div>
   </section>
   <section id="soltar">
@@ -48,7 +48,13 @@
     <p id="faltan" role="status" hidden></p>
     <ul id="misJuegos" aria-label="Juegos que tiene este navegador"></ul>
     <p class="ayuda">También puedes arrastrarlos hasta esta página, en .gba o en .zip. Solo hace falta añadirlos la primera vez: tu navegador los recuerda y después basta con elegir el juego aquí. No se suben a ningún sitio.</p>
-    <div class="fila"><button id="traer" class="suave">Traer una partida guardada</button><input type="file" id="sav" accept=".sav,.srm" hidden><span id="partida"></span></div>
+    <div id="tusPartidas" hidden>
+      <h3>¿Con qué partida sigues?</h3>
+      <ul id="partidas"></ul>
+      <details id="deOtras" hidden><summary>Partidas de otras salas</summary><p class="ayuda">Las aleatorias y las Nuzlocke van con su sala. Al elegir una, entras en esa sala.</p><ul id="otras"></ul></details>
+      <div class="fila"><button id="traer" class="suave">Traer una partida de un archivo</button><input type="file" id="sav" accept=".sav,.srm" hidden></div>
+      <p class="ayuda">Mientras juegas se guarda sola cada minuto, cuando estás por el mapa. Las partidas están solo en este navegador: si vas a cambiar de ordenador, descárgala.</p>
+    </div>
   </section>
   <section id="genQuetzal" hidden>
     <h2>4. Reglas de Quetzal</h2>
@@ -64,8 +70,8 @@
 <footer>Emulador: <a href="https://mgba.io">mGBA</a> (licencia MPL 2.0). Mapa compartido: GBA-PK. Esta página no incluye ningún juego.</footer>
 </main>
 <main id="partidaVista" hidden>
-  <div id="marco"><canvas id="pantalla" width="240" height="160"></canvas><p id="cartel" role="status" hidden></p><div id="tapa" hidden></div><div id="cuadro" role="dialog" aria-live="polite" hidden></div></div>
-  <div id="barra"><span id="quien"></span><span id="red"></span><span id="nuz" hidden></span><label class="vol">Volumen <input type="range" id="volumen" min="0" max="100" step="5"><span id="cuanto"></span></label><button id="retar" class="suave">Retar al otro equipo</button><button id="rendirse" class="suave" hidden>Rendirse</button><button id="silencio" class="suave">Silenciar</button><button id="cambiarTeclas" class="suave">Teclas</button><button id="bajar" class="suave">Descargar partida</button><button id="grande" class="suave">Pantalla completa</button></div>
+  <div id="marco"><canvas id="pantalla" width="240" height="160"></canvas><p id="cartel" role="status" hidden></p><p id="turno" role="status" hidden></p><div id="tapa" hidden></div><div id="cuadro" role="dialog" aria-live="polite" hidden></div></div>
+  <div id="barra"><span id="quien"></span><span id="red"></span><span id="guardada"></span><span id="nuz" hidden></span><label class="vol">Volumen <input type="range" id="volumen" min="0" max="100" step="5"><span id="cuanto"></span></label><button id="retar" class="suave">Retar al otro equipo</button><button id="rendirse" class="suave" hidden>Rendirse</button><button id="silencio" class="suave">Silenciar</button><button id="cambiarTeclas" class="suave">Teclas</button><button id="salvar" class="suave">Guardar</button><button id="bajar" class="suave">Descargar partida</button><button id="grande" class="suave">Pantalla completa</button></div>
   <p id="teclas"></p>
   <div id="mando">
     <div class="cruz"><button data-k="6">▲</button><button data-k="5">◀</button><button data-k="4">▶</button><button data-k="7">▼</button></div>

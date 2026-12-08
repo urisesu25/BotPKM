@@ -36,7 +36,7 @@ function _cuadro() avisar("frame") end
 
 -- ------------------------------------------------------------------ conexiones: tramas  orden(1) puerto(2) numero de conexion(2) datos
 -- orden: A abrir, D datos, C cerrar.  El numero lo pone quien abre; la conexion se reconoce por (jugador, puerto, numero)
-local escuchas, vivas, cuenta, abiertos = {}, {}, 0, {}      -- abiertos: puertos en los que el jugador 1 ya espera gente
+local escuchas, vivas, cuenta, abiertos = {}, {}, 0, {}      -- abiertos[jugador][puerto]: ya espera gente ahi
 local function anunciar() for n in pairs(PRESENTES or {}) do for p in pairs(escuchas) do _enviar(n, "E" .. string.pack("<BI2I2", 1, p, 0)) end end end
 local MT = {}
 MT.__index = MT
@@ -45,11 +45,11 @@ local function trama(s, orden, datos) _enviar(s.con, orden .. string.pack("<BI2I
 function MT:bind(_, p) if escuchas[p] then return nil, "address in use" end self.puerto = p return 1 end
 function MT:listen() escuchas[self.puerto] = self self.cola = {} anunciar() return 1 end
 function MT:accept() local s = table.remove(self.cola, 1) if s then return s end return nil, "temporary failure" end
-function MT:connect(_, p)
-  if not abiertos[p] then return nil, "connection refused" end
+function MT:connect(a, p)                   -- a: numero del jugador que lleva el mapa
+  if not (abiertos[a] and abiertos[a][p]) then return nil, "connection refused" end
   cuenta = cuenta + 1
-  self.con, self.puerto, self.n, self.mia, self.ent, self.largo = 1, p, (cuenta + os.time()) % 65536, true, {}, 0
-  vivas[clave(1, p, self.n, true)] = self
+  self.con, self.puerto, self.n, self.mia, self.ent, self.largo = a, p, (cuenta + os.time()) % 65536, true, {}, 0
+  vivas[clave(a, p, self.n, true)] = self
   trama(self, "A")
   return 1
 end
@@ -83,7 +83,7 @@ function _recibir(de, t)
   if t:sub(1, 1) == "P" then if Duo.directos then table.insert(Duo.directos, {de, t}) end return end
   local orden, suya, p, n, pos = string.unpack("<c1BI2I2", t)
   local k = clave(de, p, n, suya == 0)
-  if orden == "E" then abiertos[p] = true
+  if orden == "E" then abiertos[de] = abiertos[de] or {} abiertos[de][p] = true
   elseif orden == "A" then
     local e = escuchas[p]
     local s = setmetatable({con = de, puerto = p, n = n, mia = false, ent = {}}, MT)
@@ -100,7 +100,7 @@ function _presentes(t)                    -- la sala avisa de quien esta
   PRESENTES = {}
   for x in t:gmatch("%x") do PRESENTES[tonumber(x, 16)] = true end      -- una cifra por jugador: 1..9, a, b, c
   if Duo and Duo.seHanIdo then Duo.seHanIdo() end
-  if not PRESENTES[1] then abiertos = {} end
+  for n in pairs(abiertos) do if not PRESENTES[n] then abiertos[n] = nil end end
   anunciar()
   for k, s in pairs(vivas) do if not PRESENTES[s.con] then s.cerrada = true vivas[k] = nil end end
 end

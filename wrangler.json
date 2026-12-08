@@ -8,7 +8,8 @@
     "run_worker_first": [
       "/sala",
       "/discord",
-      "/preparar-bot"
+      "/preparar-bot",
+      "/avisos"
     ]
   },
   "durable_objects": {
@@ -16,6 +17,10 @@
       {
         "name": "SALAS",
         "class_name": "Sala"
+      },
+      {
+        "name": "AVISOS",
+        "class_name": "Avisos"
       }
     ]
   },
@@ -24,6 +29,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "Sala"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Avisos"
       ]
     }
   ]

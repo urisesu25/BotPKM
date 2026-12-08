@@ -14,10 +14,34 @@ export default {
       if (!CODIGO.test(codigo)) return new Response('Codigo', {status: 400})
       return env.SALAS.get(env.SALAS.idFromName(codigo)).fetch(q)
     }
+    if (u.pathname === '/avisos') {                  // capa de OBS.  ?llave=: quien juega y manda.  ?ver=: la capa, que solo mira
+      if (q.headers.get('Upgrade') !== 'websocket') return new Response('Solo para el juego', {status: 426})
+      const o = q.headers.get('Origin'), llave = u.searchParams.get('llave')
+      if (o && new URL(o).host !== u.host) return new Response('No', {status: 403})
+      const ver = llave ? await huella(llave) : u.searchParams.get('ver') || ''
+      if (!/^[0-9a-f]{32}$/.test(ver)) return new Response('Codigo', {status: 400})
+      return env.AVISOS.get(env.AVISOS.idFromName(ver)).fetch(q)
+    }
     if (u.pathname === '/discord' && q.method === 'POST') return discord(q, env, u.origin)
     if (u.pathname === '/preparar-bot' && q.method === 'GET') return preparar(env, u.origin)
     return env.ASSETS.fetch(q)
   },
+}
+const huella = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join('')
+// Lleva los avisos de los canjes de Twitch desde la pagina de quien juega hasta su capa de OBS. No guarda nada. Con el enlace de la capa solo se puede mirar
+export class Avisos extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')) }
+  fetch(q) {
+    if (this.ctx.getWebSockets().length >= 10) return new Response('Demasiados', {status: 429})
+    const [suyo, mio] = Object.values(new WebSocketPair())
+    this.ctx.acceptWebSocket(mio, [new URL(q.url).searchParams.has('llave') ? 'manda' : 'mira'])
+    return new Response(null, {status: 101, webSocket: suyo})
+  }
+  webSocketMessage(ws, d) {
+    if (typeof d !== 'string' || d.length > 1000 || !this.ctx.getTags(ws).includes('manda')) return
+    for (const w of this.ctx.getWebSockets('mira')) try { w.send(d) } catch {}
+  }
+  webSocketClose(ws) { try { ws.close() } catch {} }
 }
 // Lo que se elige en la sala, igual para todos.  tam: huecos por equipo.  juego: con cual se juega.  gen: Quetzal, hasta que generacion (0: lo que diga
 // el codigo).  quetzal: sus reglas (una cifra por regla)

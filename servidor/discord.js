@@ -67,7 +67,7 @@ export async function discord(q, env, origen) {
   }
   return JSONR({type: 4, data: {
     allowed_mentions: {parse: []},
-    embeds: [{title: 'Sala ' + codigo + ' · ' + o.juego, color: 0xFFCF3F, description: reglas.map(x => '• ' + x).join('\n') + '\n\nEntrad, sentaos y pulsad «Jugar». La primera vez, cada uno añade el juego desde su ordenador. Que el sitio 1 del equipo rojo entre primero.'}],
+    embeds: [{title: 'Sala ' + codigo + ' · ' + o.juego, color: 0xFFCF3F, description: reglas.map(x => '• ' + x).join('\n') + '\n\nEntrad, sentaos y pulsad «Jugar». La primera vez, cada uno añade el juego desde su ordenador.'}],
     components: [{type: 1, components: [{type: 2, style: 5, label: 'Entrar en la sala', url: origen + '/?sala=' + codigo}]}],
   }})
 }

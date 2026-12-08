@@ -1,11 +1,13 @@
 import {aleatorio, cual} from './aleatorio.js'
 import {CLASES, comoEs, sacarJuegos} from './archivos.js'
 import {AZAR, CON_GEN, QUETZAL, REGIONES, leerCodigo, leerQuetzal, nuevoCodigo, reglasAzar, textoQuetzal} from './opciones.js'
+import {Partidas, dueno} from './partidas.js'
 import {Red, Presentes} from './red.js'
+import {twitch, alDecir, copiaFuera} from './twitchpanel.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
-const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'quetzal', 'datos', 'nuzlocke']
+const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'quetzal', 'datos', 'nuzlocke', 'twitch']
 const decir = t => { $('aviso').textContent = t }
 
 // ------------------------------------------------------------------ almacen del navegador (juego y partidas)
@@ -15,7 +17,7 @@ const bd = new Promise((si, no) => {
   r.onsuccess = () => si(r.result); r.onerror = () => no(r.error)
 })
 const pide = async (modo, f) => { const t = (await bd).transaction('c', modo), r = f(t.objectStore('c')); return new Promise((si, no) => { t.oncomplete = () => si(r.result); t.onerror = t.onabort = () => no(t.error) }) }
-const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('readwrite', c => c.put(v, k))
+const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('readwrite', c => c.put(v, k)), borrar = k => pide('readwrite', c => c.delete(k))
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 
 // ------------------------------------------------------------------ sala
@@ -176,7 +178,8 @@ function verOpciones() {
 }
 
 // ------------------------------------------------------------------ juego y partida guardada
-let rom, sello, sav, tipo, cajon = ''                          // cajon: nombre con el que se guarda la partida
+let rom, sello, sav, tipo, cajon = ''                          // cajon: la lista de partidas que toca (la del juego o, si es aleatorio o Nuzlocke, la de la sala)
+const partidas = new Partidas(leer, guardar, borrar, () => pide('readonly', c => c.getAllKeys()))
 async function miAzar() {                                    // la clave de su mundo: sala y nombre la primera vez, y ya no cambia aunque cambie de nombre
   const k = 'azar' + cajon
   let c = await leer(k)
@@ -184,12 +187,42 @@ async function miAzar() {                                    // la clave de su m
   return c
 }
 async function mirarPartida() {
-  const c = cajon = sello + (op.azar || op.nuz ? '-' + codigo : ''), s = await leer('sav' + c)
-  if (c !== cajon) return
-  sav = s
-  $('partida').textContent = sav ? 'Hay una partida guardada' : 'Empezarás de cero'
+  const c = cajon = sello + (op.azar || op.nuz ? '-' + codigo : '')
+  await partidas.abrir(c, codigo)
+  if (c !== cajon) { await mirarPartida(); return }
+  pintarPartidas()
   if ((op.azar || op.nuz) && tipo === 'QUETZAL') decir('En Quetzal, el Nuzlocke y el modo aleatorio se eligen más abajo, en «Reglas de Quetzal».')
   else if ((op.azar || op.nuz) && !tipo) decir('Con este juego no funcionan el Nuzlocke ni el modo aleatorio de la sala.')
+}
+const hace = t => { const d = new Date(t), dias = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return (dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : 'el ' + d.toLocaleDateString('es-ES', {day: 'numeric', month: 'long'})) + ' a las ' + d.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}) }
+function pintarPartidas() {
+  const l = [...partidas.lista].sort((a, b) => b.cuando - a.cuando), elige = id => { partidas.actual = id; pintarPartidas() }
+  const boton = (t, f) => { const b = document.createElement('button'); b.className = 'suave'; b.textContent = t; b.onclick = f; return b }
+  $('tusPartidas').hidden = !rom
+  const como = (x, sala) => { const o = leerCodigo(sala || ''); return [tipo === 'QUETZAL' ? x.nuzQ && 'Nuzlocke' : sala && o.nuz && 'Nuzlocke', tipo !== 'QUETZAL' && sala && o.azar && 'Aleatorio'].filter(Boolean) }
+  const fila = (x, f, mia, propia) => {                      // x: la partida, o nada para empezar una nueva
+    const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('span'), d = document.createElement('small')
+    b.className = 'partida' + (mia ? ' mio' : ''); if (propia) b.setAttribute('aria-pressed', mia); b.onclick = f
+    if (x?.foto) { const i = document.createElement('img'); i.src = x.foto; i.alt = ''; b.append(i) }
+    t.textContent = x ? x.titulo || (x.quien || 'Partida') + (x.con ? ' con ' + x.con : '') : 'Partida nueva'
+    d.textContent = x ? [...como(x, propia ? cajon.split('-').slice(1).join('-') : x.suelta ? '' : x.sala), x.nota, x.cuando > 1 && (x.nota ? 'Añadida ' : 'Guardada ') + hace(x.cuando), x.sala && 'Sala ' + x.sala].filter(Boolean).join(' · ') : 'Empiezas de cero. Las otras no se tocan.'
+    t.append(d); b.append(t); li.append(b)
+    return li
+  }
+  $('partidas').replaceChildren(...[...l, null].map(x => {
+    const mia = partidas.actual === (x?.id || null), li = fila(x, () => elige(x?.id || null), mia, true)
+    if (x && mia) {
+      const f = document.createElement('div'); f.className = 'fila'
+      f.append(boton('Cambiar nombre', async () => { const n = prompt('¿Cómo se llama esta partida?', x.titulo || ''); if (n !== null) { await partidas.llamar(x.id, n.trim().slice(0, 40)); pintarPartidas() } }))
+      f.append(boton('Descargar', async () => bajar((await partidas.datos(x.id)).sav)))
+      if (x.antes) f.append(boton('Volver a la copia anterior' + (x.antes > 1 ? ' (' + hace(x.antes) + ')' : ''), async () => { await partidas.volver(x.id); pintarPartidas() }))
+      f.append(boton('Borrar', async () => { if (confirm('¿Borro esta partida para siempre? No se puede recuperar.')) { await partidas.quitar(x.id); pintarPartidas() } }))
+      li.append(f)
+    }
+    return li
+  }))
+  $('deOtras').hidden = !partidas.otras.length
+  $('otras').replaceChildren(...partidas.otras.map(x => fila(x, () => { entrar(x.sala); scrollTo(0, 0) }, false)))
 }
 const sellos = {}                                            // los juegos que tiene este navegador: clase -> huella
 const tiene = () => CLASES.map(k => comoEs(k, sellos[k])).join('')
@@ -220,7 +253,7 @@ async function sacarJuego() {                                // el juego de la s
   const j = juegoSala, r = j && await leer('rom' + j)
   if (j !== juegoSala || jugando || (j && rom && tipo === j)) { listo(); return }
   if (r) await ponerJuego(r.datos, r.titulo)
-  else if (j) { rom = tipo = null; $('juego').textContent = 'Este navegador aún no tiene ' + JUEGOS[j] + '. Añádelo una vez y ya está.'; $('partida').textContent = '' }
+  else if (j) { rom = tipo = null; $('juego').textContent = 'Este navegador aún no tiene ' + JUEGOS[j] + '. Añádelo una vez y ya está.'; $('tusPartidas').hidden = true }
   pintarGen(); listo()
 }
 $('elegir').onclick = () => $('rom').click()
@@ -238,7 +271,7 @@ async function anadir(archivos) {
         const k = cual(datos), s = hex(await crypto.subtle.digest('SHA-256', datos))
         if (k && sellos[k] && sellos[k] !== s) {
           if (comoEs(k, sellos[k]) === 1) { dicho.push(n + ' es otra versión de ' + JUEGOS[k] + '. Me quedo con la correcta, que ya la tenías.'); continue }
-          if (!confirm('Ya tienes otra versión de ' + JUEGOS[k] + '. ¿La cambio por ' + n + '?\nLa partida guardada va con cada versión: con la nueva empezarás de cero.')) continue
+          if (!confirm('Ya tienes otra versión de ' + JUEGOS[k] + '. ¿La cambio por ' + n + '?\nLas partidas guardadas van con cada versión: con la nueva empezarás de cero.')) continue
         }
         try { await guardar('rom' + (k || ''), {titulo: n, datos}); if (k) await guardar('sello' + k, s) } catch { dicho.push('El navegador no tiene sitio para recordar ' + n + ': tendrás que añadirlo cada vez.') }
         if (k) { sellos[k] = s; puestos.push(JUEGOS[k]) } else dicho.push(n + ': este juego no está preparado para jugar en equipo.')
@@ -262,12 +295,12 @@ document.addEventListener('dragover', e => {                 // se pueden soltar
 document.addEventListener('drop', e => { if (conArchivos(e)) { e.preventDefault(); document.body.classList.remove('arrastrando'); anadir([...e.dataTransfer.files]) } })
 $('traer').onclick = () => rom ? $('sav').click() : decir('Primero elige el juego.')
 $('sav').onchange = async () => {
-  const f = $('sav').files[0]; if (!f) return
-  if (f.size < 0x8000 || f.size > 0x20100) { decir('Eso no parece una partida guardada.'); return }
-  if (sav && !confirm('Ya tienes una partida de este juego en el navegador. ¿La cambio por la del archivo?')) return
-  if (sav) await guardar('anterior' + cajon, sav)
-  sav = new Uint8Array(await f.arrayBuffer()); await guardar('sav' + cajon, sav)
-  $('partida').textContent = 'Partida traída: ' + f.name
+  const f = $('sav').files[0]; $('sav').value = ''
+  if (!f || jugando) return
+  const d = new Uint8Array(await f.arrayBuffer())
+  if (d.length < 0x8000 || d.length > 0x20100 || !dueno(d)) { decir('Ese archivo no es una partida guardada de este juego.'); return }
+  await partidas.traer(d, 'Del archivo ' + f.name); pintarPartidas()
+  decir('Partida añadida y elegida. Las que ya tenías siguen en la lista.')
 }
 leer('rom').then(async r => {                                // (antes solo se recordaba un juego)
   if (!r) return
@@ -282,21 +315,76 @@ function copiaGuardada() {
   return M.HEAPU8.slice(d, d + n)
 }
 const iguales = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true }
-let dudosa
-async function vigilarPartida() {                            // se guarda cuando lleva dos vueltas sin cambiar
+let dudosa, nuzAhora, guardadaA = 0
+function conEso() {                                          // lo que acompana a la partida: rivales ganados ayudando, y la lista del Nuzlocke
+  const r = {}
+  try { r.hechos = M.FS.readFile('hechos.txt') } catch {}
+  if (nuzAhora) r.nuz = nuzAhora
+  return r
+}
+async function apuntar(s, eso) {
+  copiaFuera(s)
+  const con = Object.entries(jugadores).filter(([n, j]) => +n !== puesto && j?.nombre).map(([, j]) => j.nombre).join(', ')
+  let foto
+  try { foto = lienzo.canvas.toDataURL('image/webp', .8) } catch {}
+  try { await partidas.apuntar({sav: s, ...eso}, {sala: codigo, cuando: Date.now(), ...(con && {con}), ...(foto && {foto})}); guardadaA = Date.now(); verGuardada() } catch (e) { console.error(e); $('guardada').textContent = '¡No se ha podido guardar! Descarga la partida.' }
+}
+const verGuardada = () => { if (guardadaA) { const m = Math.floor((Date.now() - guardadaA) / 60000); $('guardada').textContent = m ? `Guardada hace ${m} min` : 'Guardada' } }
+async function vigilarPartida() {                            // si la guarda el desde el menu del juego: cuando lleva dos vueltas sin cambiar
   const s = copiaGuardada()
   if (iguales(sav, s)) { dudosa = null; return }
   if (!iguales(dudosa, s)) { dudosa = s; return }
   sav = s; dudosa = null
-  if (s.every(x => x === 255)) return
-  let h = new Uint8Array()                                   // rivales que ya gano ayudando (va siempre con la partida guardada)
-  try { h = M.FS.readFile('hechos.txt') } catch {}
-  try { await guardar('sav' + cajon, s); await guardar('hechos' + cajon, h) } catch { $('red').textContent = '¡No se ha podido guardar! Descarga la partida.' }
+  if (!s.every(x => x === 255)) await apuntar(s, conEso())
 }
-$('bajar').onclick = () => {
+// Ademas se guarda sola cada minuto, cuando el jugador esta por el mapa sin nada a medias (lo hace guarda.js aparte, sin parar el juego)
+let ayudante, pedida = null, ultima = 0
+function prepararGuarda(juego) {
+  if (comoEs(tipo, sello) !== 1) return
+  ayudante = new Worker('guarda.js')
+  ayudante.onerror = e => { console.warn('guarda', e.message); ayudante = null; pedida?.si(null); pedida = null }
+  ayudante.onmessage = ({data: d}) => {
+    if (d.error) console.warn('guarda', d.error)
+    if (!pedida) return
+    const p = pedida; pedida = null
+    if (d.sav) apuntar(d.sav, p.eso).then(() => p.si(d.sav)); else p.si(null)
+  }
+  const copia = juego.slice()
+  ayudante.postMessage({rom: copia, tipo}, [copia.buffer])
+}
+let dicho = ''
+const pregunta = s => { dicho = ''; lua('_log("@dice "..tostring(' + s + '))'); return dicho }
+function guardarAhora() {                                    // la partida de este momento, o null si ahora no se puede
+  if (!ayudante || !jugando) return Promise.resolve(null)
+  if (pedida) return pedida.fin
+  const cb = +pregunta('Duo.momento()')
+  if (!cb) return Promise.resolve(null)
+  const estado = M.FS.readFile('momento'), p = pedida = {eso: conEso()}
+  p.fin = new Promise(si => { p.si = si })
+  ultima = Date.now()
+  ayudante.postMessage({estado, cb}, [estado.buffer])
+  return p.fin
+}
+setInterval(() => { if (!jugando) return; verGuardada(); if (Date.now() - ultima > 60000) guardarAhora() }, 1000)
+addEventListener('visibilitychange', () => { if (document.hidden && jugando && Date.now() - ultima > 5000) guardarAhora() })
+$('salvar').onclick = async () => {
+  $('salvar').blur()
+  orden('@aviso ' + (await guardarAhora() ? 'Partida guardada.' : ayudante ? 'Ahora no se puede: sal al mapa, sin menús ni combates, y prueba otra vez.' : 'Con esta versión del juego, guarda desde el menú del propio juego.'))
+}
+function bajar(s) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([copiaGuardada()])); a.download = $('juego').title.replace(/\.gba$/i, '') + '.sav'
+  a.href = URL.createObjectURL(new Blob([s])); a.download = $('juego').title.replace(/\.gba$/i, '') + '.sav'
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+$('bajar').onclick = async () => {
+  $('bajar').blur()
+  let s = await guardarAhora()
+  if (!s) {
+    s = (await partidas.datos())?.sav
+    if (!s) { orden('@aviso Todavía no hay nada guardado. Sal al mapa y prueba otra vez.'); return }
+    orden('@aviso Te descargas la última copia guardada, ' + hace(partidas.una().cuando) + '. Para la de ahora mismo, sal al mapa y prueba otra vez.')
+  }
+  bajar(s)
 }
 
 // ------------------------------------------------------------------ emulador
@@ -322,17 +410,20 @@ $('jugar').onclick = async () => {
     M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: (para, d) => red.enviar(para, d)})
     await Promise.all(LUAS.map(async f => { const r = await fetch('lua/' + f + '.lua'); if (!r.ok) throw Error(f); M.FS.writeFile(f + '.lua', new Uint8Array(await r.arrayBuffer())) }))
     const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave, op) : rom
-    if (op.nuz && reglas) { const l = await leer('nuz' + cajon); if (l) M.FS.writeFile('nuzlocke.txt', l); $('nuz').hidden = false }
-    const h = await leer('hechos' + cajon); if (h) M.FS.writeFile('hechos.txt', h)
+    const mia = await partidas.datos() || {}
+    sav = mia.sav
+    if (op.nuz && reglas) { if (mia.nuz) M.FS.writeFile('nuzlocke.txt', nuzAhora = mia.nuz); $('nuz').hidden = false }
+    if (mia.hechos) M.FS.writeFile('hechos.txt', mia.hechos)
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
     lua(`GENERACION=${genUsada = gen()} REGLASQ="${reglasQ || textoQuetzal(0, () => undefined)}" NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
+    prepararGuarda(juego)
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
   lienzo = $('pantalla').getContext('2d'); img = lienzo.createImageData(240, 160)
   window.M = M; window.lua = lua
-  jugando = true
+  jugando = true; ultima = Date.now() - 30000; twitch.juega(lua)
   $('sala').hidden = true; $('partidaVista').hidden = false
   ws.send('{"t":"jugando"}'); mirarGen()
   antes = performance.now()
@@ -341,30 +432,32 @@ $('jugar').onclick = async () => {
   requestAnimationFrame(dibujar)
 }
 const carteles = []
+alDecir(t => orden('@aviso ' + t))
 function orden(t) {                                          // avisos de los guiones a la pagina
-  if (t === '@lucha') lucha = true
+  if (t.startsWith('@dice ')) dicho = t.slice(6)
+  else if (t === '@lucha') lucha = true
   else if (t === '@mapa') lucha = false
   else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
   else if (t === '@poniendoreglas') { poniendo = true; tapa('Poniendo las reglas de la sala…') }
   else if (t === '@listoreglas') { poniendo = false; setTimeout(() => { if (!poniendo) tapa('') }, 500) }
+  else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
-  else if (t.startsWith('@elige ')) elegir(JSON.parse(t.slice(7)))
-  else if (t === '@elegido') cuadro()
-  else if (t === '@tapa') { congelada = true; tapa('') }
-  else if (t === '@destapa') { congelada = false; tapa(''); cuadro() }
+  else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())
+  else if (t === '@espero') { $('turno').textContent = 'Esperando a que elija el otro equipo…'; $('turno').hidden = false }
+  else if (t === '@yaestan') $('turno').hidden = true
   else if (t.startsWith('@nuz ')) {
     const i = t.indexOf('\n'), [, n, z] = t.slice(0, i).split(' ')
     $('nuz').textContent = `Nuzlocke: ${n} ${n === '1' ? 'caído' : 'caídos'}, ${z} ${z === '1' ? 'zona usada' : 'zonas usadas'}`
     $('nuz').title = 'Caídos: ' + ([...t.matchAll(/^c \d+ (.*)$/gm)].map(x => x[1]).join(', ') || 'ninguno')
-    guardar('nuz' + cajon, t.slice(i + 1)).catch(() => {})
+    nuzAhora = t.slice(i + 1); partidas.apuntar({nuz: nuzAhora}, {}).catch(() => {})
   }
 }
 // ------------------------------------------------------------------ equipo contra equipo
-// El equipo azul elige en un cuadro encima del juego (con las mismas teclas, el mando, el raton o el dedo). Mientras se eligen los ataques, su imagen
-// se queda parada, para que no vean lo que escogen los rojos
-let poniendo = false, congelada = false, atras = null
+// Se juega con los menus del propio juego. La pagina solo pregunta si se acepta el reto y si de verdad se rinden, en un cuadro que se maneja con las mismas teclas
+let poniendo = false, atras = null, desde = 0      // desde: cuando salio el cuadro (quien venia pulsando A para pasar los textos no debe contestar sin querer)
 const tapa = t => { $('tapa').textContent = t; $('tapa').hidden = !t }
 function cuadro(titulo, ops, volver) {                       // ops: [texto, detalle, funcion].  Sin nada: lo cierra
+  if ($('cuadro').hidden && titulo) desde = performance.now()
   $('cuadro').hidden = !titulo; atras = volver || null
   if (!titulo) { $('cuadro').replaceChildren(); return }
   const h = document.createElement('h4'), d = document.createElement('div'); h.textContent = titulo; d.className = 'ops'
@@ -372,30 +465,22 @@ function cuadro(titulo, ops, volver) {                       // ops: [texto, det
   $('cuadro').replaceChildren(h, d); teclas = toque = 0
   d.querySelector('button:not(:disabled)')?.focus()
 }
-function teclaCuadro(k) {                                    // true: esa pulsacion era para el cuadro
+function teclaCuadro(k, repetida) {                          // true: esa pulsacion era para el cuadro
   if ($('cuadro').hidden) return false
+  if (k < 2 && (repetida || performance.now() - desde < 700)) { if (!repetida) desde = performance.now() - 300; return true }      // hay que dejar de pulsar un momento
   const l = [...$('cuadro').querySelectorAll('button:not(:disabled)')], i = Math.max(0, l.indexOf(document.activeElement)), mueve = {4: 1, 5: -1, 6: -2, 7: 2}[k]
   if (mueve) l[Math.min(l.length - 1, Math.max(0, i + mueve))]?.focus()
   else if (k === 0) l[i]?.click()
   else if (k === 1) atras?.()
   return true
 }
-const ps = m => `Nv. ${m.niv} · ${m.ps}/${m.max} PS`
-function elegir(e) {
-  const manda = (c, n, o = 0) => { lua(`Duo.elegir(${c},${e.b},${n},${o})`); cuadro() }
-  const cambiar = volver => cuadro(e.ataques.length ? '¿A quién sacas en vez de ' + e.yo.n + '?' : e.yo.n + ' no puede seguir. ¿A quién sacas?', [...e.banco.map(m => [m.n, ps(m), () => manda(2, m.i)]), ...(volver ? [['Atrás', '', volver]] : [])], volver)
-  const principio = () => cuadro(`¿Qué hace ${e.yo.n}? (${e.yo.ps}/${e.yo.max} PS)`, [
-    ...e.ataques.map(a => [a.n, `PP ${a.pp}/${a.max}`, a.pp ? () => a.elige && e.objetivos.length > 1 ? cuadro(a.n + ': ¿a quién?', [...e.objetivos.map(m => [m.n + (m.i % 2 ? ' (tu equipo)' : ''), ps(m), () => manda(1, a.i, m.i)]), ['Atrás', '', principio]], principio) : manda(1, a.i, e.objetivos[0]?.i) : null]),
-    ...(e.banco.length ? [['Cambiar de Pokémon', '', () => cambiar(principio)]] : [])])
-  if (e.ataques.length) principio(); else cambiar()
-}
 function avisoReto(t) {
   const [o, n] = t.split(' '), quien = jugadores[n]?.nombre || 'Alguien'
   if (o === '@reto') cuadro(quien + ' propone un combate: equipo rojo contra equipo azul', [['Aceptar', 'Es amistoso: no pierdes nada', () => { lua('Duo.aceptar(true)'); cuadro() }], ['Ahora no', '', () => { lua('Duo.aceptar(false)'); cuadro() }]])
   else if (o === '@retono') orden('@aviso ' + quien + ' no puede o no quiere luchar ahora.')
   else if (o === '@retoespero') orden('@aviso Se lo hemos preguntado a todos. El combate empieza cuando contesten.')
-  else if (o === '@retoempieza') { cuadro(); $('rendirse').hidden = false; $('retar').hidden = true }
-  else if (o === '@retofin') { congelada = false; tapa(''); cuadro(); $('rendirse').hidden = true; $('retar').hidden = false }
+  else if (o === '@retoempieza') { cuadro(); $('rendirse').hidden = false; $('retar').hidden = true; }
+  else if (o === '@retofin') { cuadro(); $('turno').hidden = true; $('rendirse').hidden = true; $('retar').hidden = false }
 }
 $('retar').onclick = () => { $('retar').blur(); lua('Duo.retar()') }
 $('rendirse').onclick = () => { $('rendirse').blur(); if (confirm('¿Seguro? Si te rindes, gana el otro equipo.')) lua('Duo.elegir(3)') }
@@ -428,7 +513,7 @@ function tic() {
 }
 function dibujar() {
   requestAnimationFrame(dibujar)
-  if (!nuevo || congelada) return
+  if (!nuevo) return
   nuevo = false
   const p = M._web_video(); img.data.set(M.HEAPU8.subarray(p, p + 153600))
   for (let i = 3; i < 153600; i += 4) img.data[i] = 255
@@ -470,7 +555,7 @@ $('ventanaTeclas').addEventListener('keydown', e => {
 })
 $('ventanaTeclas').addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault() })      // que soltar el espacio no vuelva a pulsar el boton
 verTeclas()
-addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); if (teclaCuadro(MAPA[e.code])) return; teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
+addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); if (teclaCuadro(MAPA[e.code], e.repeat)) return; teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
 addEventListener('keyup', e => { if (e.code in MAPA) teclas &= ~(1 << MAPA[e.code]) })
 addEventListener('blur', () => { teclas = 0 })
 for (const b of document.querySelectorAll('[data-k]')) {

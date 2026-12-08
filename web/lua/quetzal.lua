@@ -146,8 +146,55 @@ local function ajustar()
   end
   return #t
 end
-local puesto
-callbacks:add("frame", function() if not puesto and MPCompat.Skins then puesto = ajustar() end end)
+-- Nuzlocke de Quetzal, "no contar los repetidos": el juego solo mira si ya tienes ese mismo Pokemon. Aqui cuenta toda su linea evolutiva (y sus formas),
+-- y en el primer encuentro de cada ruta, andando o pescando, se vuelve a elegir hasta que salga uno que no tengas. Si todos los de la ruta
+-- estan repetidos, sale uno, pero no gasta la ruta. Ademas, en la arena nunca salen salvajes (suelo 0x21; el juego lo lleva como opcion)
+local function repetidos()
+  local rom = emu.memory.cart0
+  local EVO, DEX, FAM, LISTA2, COD = 0x5A8600, 0x555F08, 0x1FFD000, 0x1FFE000, 0x1FFDC00
+  if rom:read32(0x11041C) ~= 0x4657B5F0 or rom:read32(0x110F88) ~= 0x1C06B570 or rom:read16(0xC8676) ~= 0xD101 then return false end
+  local jefe, numero = {}, {}                                       -- jefe[especie]: cabeza de su familia
+  for e = 1, 1528 do jefe[e] = e end
+  local function raiz(e) while jefe[e] ~= e do e = jefe[e] end return e end
+  for e = 1, 1528 do
+    local d = rom:read16(DEX + 2 * e)
+    if d > 0 then if numero[d] then jefe[raiz(e)] = raiz(numero[d]) else numero[d] = e end end
+    for k = 0, 10 do
+      local o = EVO + 88 * e + 8 * k
+      local a = rom:read16(o + 4)
+      if rom:read16(o) ~= 0 and a > 0 and a < 1529 then jefe[raiz(a)] = raiz(e) end
+    end
+  end
+  local fam = {}
+  for d, e in pairs(numero) do local r = raiz(e) fam[r] = fam[r] or {} table.insert(fam[r], d) end
+  rom:write16(LISTA2, 0)
+  local sitio, p = {}, 2
+  for r, l in pairs(fam) do
+    sitio[r] = p
+    for _, d in ipairs(l) do rom:write16(LISTA2 + p, d) p = p + 2 end
+    rom:write16(LISTA2 + p, 0) p = p + 2
+  end
+  if p > 0x1800 then return false end
+  rom:write16(FAM, 0)
+  for e = 1, 1528 do rom:write16(FAM + 2 * e, sitio[raiz(e)] or 0) end
+  local c =                                                            -- (codigo del procesador, hecho con un ensamblador)
+    "10b50004c00b4949085a49490c182088002808d00121474b00f008f8000601d10234f4e7012010bc02bc0847184700b541490968414a895c10221142" ..
+    "03d0fff7dfff400000e0002002bc084700b53c4bfff7ecff000610d037490968374a895c1022114209d0374bfff7e0ff364bfff7ddff000601d10120" ..
+    "00e0002002bc084787b002900391049205930c9c00940d9d01950026fff7daff070002980399049a059b00f012f80006050e09d0002f07d02088fff7" ..
+    "a5ff002802d001363c2eecd3280007b0f0bc02bc0847f0b557464e464546e0b481b01d4c2047f0b581b004000d001600fff7b2ff0090002720002900" ..
+    "320000f014f80004030c0099002909d008b41800fff77cff08bc002802d001373c2febd3180001b0f0bc02bc084770b506000d0010000a4b18470000" ..
+    "00d0ff0900e0ff0979cf1108c0550003d4020000691c29085d1e29084120290829041108910f1108"
+  for i = 0, #c // 4 - 1 do local x = tonumber(c:sub(4 * i + 1, 4 * i + 4), 16) rom:write16(COD + 2 * i, (x & 255) << 8 | x >> 8) end
+  local function salta(o, t) for i, x in ipairs(t) do rom:write16(o + 2 * i - 2, x) end end
+  salta(0x1075F0, {0x4900, 0x4708, 0xDC2F, 0x9FF})                     -- ¿lo tienes ya?
+  salta(0x11041C, {0xB5F0, 0x4C01, 0x4720, 0x46C0, 0xDC81, 0x9FF})     -- elegir el salvaje, andando
+  salta(0x110F88, {0x4B00, 0x4718, 0xDCDB, 0x9FF})                     -- y pescando
+  rom:write16(0xC8676, 0x46C0)                                         -- la arena
+  return true
+end
+local puesto, familias
+callbacks:add("frame", function() if not puesto and MPCompat.Skins then familias = repetidos() puesto = ajustar() end end)
+function MPFamiliasVer() return tostring(familias) end
 function MPInicialesVer() return tostring(puesto) end
 
 -- Partida nueva: las reglas y la region se eligen en la web (REGLASQ: region y una letra por regla). Al llegar a esas dos pantallas del
