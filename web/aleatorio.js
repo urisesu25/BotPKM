@@ -21,7 +21,7 @@ const SOLO = new Set([1, 4, 7, 8, 9, 10, 11, 12, 13])
 import {generacion} from './opciones.js'
 export function cual(rom) {
   const c = String.fromCharCode(...rom.subarray(0xAC, 0xB0))
-  if (c === 'BPEE') return 'QUETZAL'
+  if (c === 'BPEE') return rom.length > 0x1000000 ? 'QUETZAL' : null       // el Esmeralda normal lleva el mismo codigo, pero ocupa la mitad
   if (c === 'BPRS') return 'ROJOFUEGO'
   const v = new DataView(rom.buffer, rom.byteOffset, rom.byteLength)
   if (c === 'BPRE' && rom.length > 0xA10000 && cabecera(v, JUEGOS.LGPIKA.salvajes)) return 'LGPIKA'

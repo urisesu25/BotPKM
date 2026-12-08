@@ -23,6 +23,7 @@ export default {
 // el codigo).  quetzal: sus reglas (una cifra por regla)
 const VALE = {tam: v => [2, 3, 4, 6].includes(v), juego: v => ['', 'LGPIKA', 'ROJOFUEGO', 'QUETZAL'].includes(v), gen: v => Number.isInteger(v) && v >= 1 && v <= 9, quetzal: v => typeof v === 'string' && /^([0-3][0-9a-z]{75})?$/.test(v)}
 const SITIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]       // 1 a 6, equipo rojo; 7 a 12, equipo azul. Se usan los primeros de cada uno
+const TIENE = v => /^[012]{3}$/.test(v) ? v : ''                // que juegos tiene cada uno en su navegador (ver web/archivos.js)
 const limpio = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 9)
 
 export class Sala extends DurableObject {
@@ -45,12 +46,12 @@ export class Sala extends DurableObject {
   async prepara(aj) { for (const k in aj) if (Object.hasOwn(VALE, k) && VALE[k](aj[k])) this.aj[k] = aj[k]; await this.ctx.storage.put('ajustes', this.aj) }       // la crea el bot de Discord
   jugadores() {
     const j = {}
-    for (const n in this.puestos) { const p = this.puestos[n]; j[n] = {nombre: p.nombre, jugando: p.jugando, conectado: !!p.ws, vez: p.vez} }
+    for (const n in this.puestos) { const p = this.puestos[n]; j[n] = {nombre: p.nombre, jugando: p.jugando, conectado: !!p.ws, vez: p.vez, tiene: p.tiene} }
     return j
   }
   texto() { return JSON.stringify({t: 'estado', jugadores: this.jugadores(), ...this.aj}) }
   estado() { const t = this.texto(); for (const w of this.ctx.getWebSockets()) try { w.send(t) } catch {} }
-  apunta(n) { const {ws, nombre, llave, jugando, vez} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando, vez}) }
+  apunta(n) { const {ws, nombre, llave, jugando, vez, tiene} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando, vez, tiene}) }
   abierto(n) { return n >= 1 && n <= 12 && (n - 1) % 6 < this.aj.tam }
   mio(ws) { for (const n in this.puestos) if (this.puestos[n].ws === ws) return +n; return 0 }
   webSocketMessage(ws, d) {
@@ -84,10 +85,11 @@ export class Sala extends DurableObject {
       if (yo && yo !== n) delete this.puestos[yo]
       let nombre = limpio(m.nombre) || 'JUGADOR' + n
       for (const k in this.puestos) if (+k !== n && this.puestos[k].nombre.toLowerCase() === nombre.toLowerCase()) nombre = nombre.slice(0, 8) + n
-      this.puestos[n] = {ws, nombre, llave, jugando: false, vez: m.vez >>> 0}
+      this.puestos[n] = {ws, nombre, llave, jugando: false, vez: m.vez >>> 0, tiene: TIENE(m.tiene)}
       this.apunta(n)
       ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre}))
     } else if (m.t === 'jugando' && yo) { this.puestos[yo].jugando = true; this.apunta(yo) }
+    else if (m.t === 'tiene' && yo) { this.puestos[yo].tiene = TIENE(m.tiene); this.apunta(yo) }
     else if (m.t === 'ajuste' && yo && Object.hasOwn(VALE, m.k) && VALE[m.k](m.v)) {      // lo del juego no se cambia si alguien ya juega; el tamano, si caben los que estan
       const ya = Object.values(this.puestos).some(p => p.jugando)
       if (m.k === 'tam' ? Object.keys(this.puestos).some(n => this.puestos[n].ws && (n - 1) % 6 >= m.v) : ya) { ws.send(JSON.stringify({t: 'nopuede', k: m.k})); ws.send(this.texto()); return }

@@ -41,11 +41,13 @@
       <p class="ayuda">El sitio 1 del equipo rojo tiene que estar ocupado: es quien lleva el mapa. Que entre primero.</p>
     </div>
   </section>
-  <section>
+  <section id="soltar">
     <h2>3. El juego</h2>
     <label class="fila">Jugamos a <select id="cualJuego"><option value="">Elegid juego…</option><option value="LGPIKA">LGPika</option><option value="ROJOFUEGO">Rojo Fuego</option><option value="QUETZAL">Quetzal</option></select></label>
-    <div class="fila"><button id="elegir" class="suave">Añadir mis juegos</button><input type="file" id="rom" accept=".gba" multiple hidden><span id="juego"></span></div>
-    <p class="ayuda">Solo hace falta añadirlos la primera vez: tu navegador los recuerda y después basta con elegir el juego aquí. No se suben a ningún sitio.</p>
+    <div class="fila"><button id="elegir" class="suave">Añadir mis juegos</button><input type="file" id="rom" accept=".gba,.zip" multiple hidden><span id="juego"></span></div>
+    <p id="faltan" role="status" hidden></p>
+    <ul id="misJuegos" aria-label="Juegos que tiene este navegador"></ul>
+    <p class="ayuda">También puedes arrastrarlos hasta esta página, en .gba o en .zip. Solo hace falta añadirlos la primera vez: tu navegador los recuerda y después basta con elegir el juego aquí. No se suben a ningún sitio.</p>
     <div class="fila"><button id="traer" class="suave">Traer una partida guardada</button><input type="file" id="sav" accept=".sav,.srm" hidden><span id="partida"></span></div>
   </section>
   <section id="genQuetzal" hidden>

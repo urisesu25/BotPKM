@@ -1,4 +1,5 @@
 import {aleatorio, cual} from './aleatorio.js'
+import {CLASES, comoEs, sacarJuegos} from './archivos.js'
 import {AZAR, CON_GEN, QUETZAL, REGIONES, leerCodigo, leerQuetzal, nuevoCodigo, reglasAzar, textoQuetzal} from './opciones.js'
 import {Red, Presentes} from './red.js'
 const $ = id => document.getElementById(id)
@@ -35,7 +36,7 @@ function conectar() {
     if (data === 'pong') return
     const m = JSON.parse(data)
     if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; tam = m.tam || 2; reglasQ = m.quetzal || ''; corte = 0; const otro = (m.juego || '') !== juegoSala; juegoSala = m.juego || ''; if (puesto && !jugando && !jugadores[puesto]) puesto = 0; pintar(); mirarGen(); if (otro && !jugando) sacarJuego() }
-    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el equipo ' + (m.puesto < 7 ? 'rojo.' : 'azul.')); pintar(); if (jugando) w.send('{"t":"jugando"}') }
+    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el equipo ' + (m.puesto < 7 ? 'rojo.' : 'azul.')); pintar(); w.send(JSON.stringify({t: 'tiene', tiene: tiene()})); if (jugando) w.send('{"t":"jugando"}') }
     else if (m.t === 'nopuede') decir(m.k === 'tam' ? 'Hay alguien sentado en un hueco que desaparecería. Que se cambie de sitio primero.' : 'No se puede cambiar mientras alguien está jugando.')
     else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
   }
@@ -74,7 +75,7 @@ const sentar = n => {
   nombre = $('nombre').value.replace(/[^A-Za-z0-9]/g, '')
   if (!nombre) { decir('Primero escribe tu nombre (letras y números).'); $('nombre').focus(); return }
   try { localStorage['nombre' + perfil] = nombre } catch {}
-  decir(''); ws.send(JSON.stringify({t: 'sentarse', puesto: n, nombre, llave, vez}))
+  decir(''); ws.send(JSON.stringify({t: 'sentarse', puesto: n, nombre, llave, vez, tiene: tiene()}))
 }
 let ultimos = null
 function presentes() {                                       // dice a los guiones quien esta. Un corte corto (12 s) no cuenta
@@ -90,6 +91,8 @@ function pintar() {
     const j = jugadores[b.dataset.p]
     b.hidden = (b.dataset.p - 1) % 6 >= tam
     b.textContent = ((b.dataset.p - 1) % 6 + 1) + '. ' + (j ? j.nombre + (j.jugando ? ' (jugando)' : j.conectado ? '' : ' (se ha ido)') : 'Libre')
+    const e = j?.conectado && !j.jugando && juegoSala && j.tiene ? +j.tiene[CLASES.indexOf(juegoSala)] : -1
+    if (e >= 0) { const s = document.createElement('small'); s.textContent = ['Le falta el juego', '✔ Tiene el juego', '✘ Versión distinta'][e]; b.append(s) }
     b.disabled = op.sorteo
     b.classList.toggle('mio', +b.dataset.p === puesto)
   }
@@ -98,10 +101,18 @@ function pintar() {
   $('sortear').disabled = sentados.length < 2 || sentados.some(j => j.jugando)
   for (const b of document.querySelectorAll('[data-t]')) { b.classList.toggle('mio', +b.dataset.t === tam); b.setAttribute('aria-pressed', +b.dataset.t === tam); b.disabled = !puesto }
   $('tamAyuda').textContent = {2: 'Dos por equipo: cada uno lucha con 3 Pokémon.', 3: 'Tres por equipo: cada uno lucha con 2 Pokémon.', 4: 'Cuatro por equipo: los dos primeros luchan con 2 Pokémon y los otros con 1.', 6: 'Seis por equipo: cada uno lucha con 1 Pokémon.'}[tam] + ' Si sois menos, os tocan más a cada uno.' + (puesto ? '' : ' Para cambiarlo, siéntate primero en un sitio.')
-  presentes(); pintarGen()
+  presentes(); pintarGen(); pintarFaltan()
   $('quien').textContent = 'Sala ' + codigo
   $('red').textContent = Object.keys(jugadores).filter(n => jugadores[n].jugando).map(n => jugadores[n].nombre).join(', ')
   listo()
+}
+function pintarFaltan() {                                    // a quien le falta el juego de la sala
+  const i = CLASES.indexOf(juegoSala), g = Object.values(jugadores).filter(j => j.conectado && !j.jugando && j.tiene), l = e => i < 0 ? [] : g.filter(j => j.tiene[i] === e).map(j => j.nombre)
+  const no = l('0'), otra = l('2'), t = []
+  if (no.length) t.push('Todavía no tienen ' + JUEGOS[juegoSala] + ': ' + no.join(', ') + '.')
+  if (otra.length) t.push('Tienen una versión distinta de ' + JUEGOS[juegoSala] + ': ' + otra.join(', ') + '. Con versiones distintas, los combates en equipo fallan.')
+  const s = t.join(' '); $('faltan').hidden = !s
+  if ($('faltan').textContent !== s) $('faltan').textContent = s
 }
 const ajuste = (k, v) => ws.send(JSON.stringify({t: 'ajuste', k, v}))
 for (const b of document.querySelectorAll('[data-t]')) b.onclick = () => { decir(''); ajuste('tam', +b.dataset.t) }
@@ -180,6 +191,24 @@ async function mirarPartida() {
   if ((op.azar || op.nuz) && tipo === 'QUETZAL') decir('En Quetzal, el Nuzlocke y el modo aleatorio se eligen más abajo, en «Reglas de Quetzal».')
   else if ((op.azar || op.nuz) && !tipo) decir('Con este juego no funcionan el Nuzlocke ni el modo aleatorio de la sala.')
 }
+const sellos = {}                                            // los juegos que tiene este navegador: clase -> huella
+const tiene = () => CLASES.map(k => comoEs(k, sellos[k])).join('')
+async function mirarMios() {                                 // la huella se apunta aparte para no leer los juegos enteros cada vez
+  for (const k of CLASES) {
+    let s = await leer('sello' + k)
+    if (!s) { const r = await leer('rom' + k); if (r) await guardar('sello' + k, s = hex(await crypto.subtle.digest('SHA-256', r.datos))) }
+    if (s) sellos[k] = s
+  }
+  pintarMios()
+}
+function pintarMios() {
+  $('misJuegos').replaceChildren(...CLASES.map(k => {
+    const x = document.createElement('li'), e = comoEs(k, sellos[k])
+    x.className = 'm' + e; x.textContent = ['– ' + JUEGOS[k] + ': sin añadir', '✔ ' + JUEGOS[k] + ': versión correcta', '✘ ' + JUEGOS[k] + ': versión distinta de la que usa esta web'][e]
+    return x
+  }))
+  if (puesto && ws?.readyState === 1) ws.send(JSON.stringify({t: 'tiene', tiene: tiene()}))
+}
 const codigo0 = () => ($('codigo').value || codigo).trim().toUpperCase()
 async function ponerJuego(datos, titulo) {
   rom = datos; sello = hex(await crypto.subtle.digest('SHA-256', datos))
@@ -195,21 +224,42 @@ async function sacarJuego() {                                // el juego de la s
   pintarGen(); listo()
 }
 $('elegir').onclick = () => $('rom').click()
-$('rom').onchange = async () => {
-  let ultimo
-  for (const f of $('rom').files) {
-    const datos = new Uint8Array(await f.arrayBuffer())
-    if (datos.length < 0x100000 || datos[0xB2] !== 0x96) { decir(f.name + ' no es un juego de Game Boy Advance (.gba).'); continue }
-    const k = cual(datos)
-    try { await guardar('rom' + (k || ''), {titulo: f.name, datos}) } catch { decir('El navegador no tiene sitio para recordar el juego: tendrás que añadirlo cada vez.') }
-    if (!juegoSala || juegoSala === k) ultimo = [datos, f.name]
-    else decir('Añadido ' + (JUEGOS[k] || f.name) + '. Pero en esta sala jugáis a ' + JUEGOS[juegoSala] + '.')
-  }
-  $('rom').value = ''
-  if (!ultimo) return
-  await ponerJuego(...ultimo)
-  if (!juegoSala && tipo && puesto) ajuste('juego', tipo)
+$('rom').onchange = async () => { const l = [...$('rom').files]; $('rom').value = ''; await anadir(l) }
+let anadiendo = false
+async function anadir(archivos) {
+  if (jugando || anadiendo || !archivos.length) return
+  anadiendo = true; $('elegir').disabled = true; decir('Mirando los archivos…')
+  const dicho = [], puestos = []; let ultimo
+  try {
+    for (const f of archivos) {
+      let l
+      try { l = await sacarJuegos(f) } catch (e) { dicho.push(e instanceof TypeError || e.name === 'NotReadableError' ? 'No he podido leer ' + f.name + '.' : e.message); continue }
+      for (const {nombre: n, datos} of l) {
+        const k = cual(datos), s = hex(await crypto.subtle.digest('SHA-256', datos))
+        if (k && sellos[k] && sellos[k] !== s) {
+          if (comoEs(k, sellos[k]) === 1) { dicho.push(n + ' es otra versión de ' + JUEGOS[k] + '. Me quedo con la correcta, que ya la tenías.'); continue }
+          if (!confirm('Ya tienes otra versión de ' + JUEGOS[k] + '. ¿La cambio por ' + n + '?\nLa partida guardada va con cada versión: con la nueva empezarás de cero.')) continue
+        }
+        try { await guardar('rom' + (k || ''), {titulo: n, datos}); if (k) await guardar('sello' + k, s) } catch { dicho.push('El navegador no tiene sitio para recordar ' + n + ': tendrás que añadirlo cada vez.') }
+        if (k) { sellos[k] = s; puestos.push(JUEGOS[k]) } else dicho.push(n + ': este juego no está preparado para jugar en equipo.')
+        if (juegoSala ? juegoSala === k : k || !ultimo) ultimo = [datos, n]
+      }
+    }
+    if (puestos.length) dicho.unshift('Añadido: ' + [...new Set(puestos)].join(', ') + '.')
+    if (puestos.length && juegoSala && !sellos[juegoSala]) dicho.push('En esta sala jugáis a ' + JUEGOS[juegoSala] + ', que aún te falta.')
+    pintarMios()
+    if (ultimo) { await ponerJuego(...ultimo); if (!juegoSala && tipo && puesto && puestos.length === 1) ajuste('juego', tipo) }
+    decir(dicho.join(' '))
+  } finally { anadiendo = false; $('elegir').disabled = false }
 }
+const conArchivos = e => e.dataTransfer?.types.includes('Files')
+let quita
+document.addEventListener('dragover', e => {                 // se pueden soltar en cualquier parte de la pagina
+  if (!conArchivos(e)) return
+  e.preventDefault(); e.dataTransfer.dropEffect = jugando ? 'none' : 'copy'
+  document.body.classList.toggle('arrastrando', !jugando); clearTimeout(quita); quita = setTimeout(() => document.body.classList.remove('arrastrando'), 300)
+})
+document.addEventListener('drop', e => { if (conArchivos(e)) { e.preventDefault(); document.body.classList.remove('arrastrando'); anadir([...e.dataTransfer.files]) } })
 $('traer').onclick = () => rom ? $('sav').click() : decir('Primero elige el juego.')
 $('sav').onchange = async () => {
   const f = $('sav').files[0]; if (!f) return
@@ -224,7 +274,7 @@ leer('rom').then(async r => {                                // (antes solo se r
   const k = cual(r.datos)
   if (k && !await leer('rom' + k)) await guardar('rom' + k, r)
   if (!rom && (!juegoSala || juegoSala === k)) await ponerJuego(r.datos, r.titulo)
-}).catch(() => {})
+}).catch(() => {}).then(mirarMios).catch(() => {})
 
 function copiaGuardada() {
   const p = M._malloc(4), n = M._web_guardada(p), d = M.HEAPU32[p >> 2]

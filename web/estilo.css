@@ -43,3 +43,6 @@ dialog{background:var(--p);color:var(--t);border:1px solid #45586a;border-radius
 #cuadro{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:min(560px,96%);max-height:96%;overflow:auto;background:var(--p);border:3px solid var(--z);border-radius:12px;padding:12px 14px}
 #cuadro h4{margin:0 0 8px;font-size:16px}#cuadro .ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cuadro button{padding:9px 12px;text-align:left;background:#33475a;color:var(--t)}#cuadro button small{display:block;font-weight:400;color:var(--s)}
 #cuadro button:focus{background:var(--a);color:#1d1600;outline:0}#cuadro button:focus small{color:#4a3a00}
+#misJuegos{list-style:none;margin:12px 0 0;padding:0;font-size:14px}#misJuegos li{padding:2px 0;color:var(--s)}#misJuegos .m1{color:#7fd68a}#misJuegos .m2{color:#ff9a8f}
+#faltan{margin:12px 0 0;padding:8px 12px;border-radius:8px;background:var(--f);border-left:4px solid var(--a);font-size:14px}
+.arrastrando #soltar{outline:3px dashed var(--a);outline-offset:-3px}.equipo button small{display:block;font-weight:400}

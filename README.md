@@ -2,7 +2,7 @@
 
 Pokémon en equipo: hasta 12 amigos por el mismo mapa, desde el navegador. Los del mismo equipo luchan juntos contra los entrenadores, y el equipo rojo puede retar al azul. Trae un bot de Discord con la orden `/sala`.
 
-**No incluye ningún juego.** Cada jugador añade los suyos una vez desde su ordenador; su navegador los recuerda y no se suben a ningún sitio. En la sala solo se elige a cuál se juega.
+**No incluye ningún juego.** Cada jugador añade los suyos una vez desde su ordenador; su navegador los recuerda y no se suben a ningún sitio. En la sala solo se elige a cuál se juega. Se pueden arrastrar a la página, en `.gba` o `.zip`; la página dice si cada uno tiene la versión correcta (compara su huella SHA-256, en `web/archivos.js`) y en la sala se ve a quién le falta.
 
 - `web/`: la página, el emulador (mGBA 0.10.5 compilado a WebAssembly, licencia MPL 2.0) y los guiones. El mapa compartido usa GBA-PK.
 - `servidor/`: las salas y el bot, para Cloudflare Workers con Durable Objects.
