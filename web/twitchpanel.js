@@ -87,7 +87,7 @@ function pintar() {
   else if (t.codigo) c.push(el('p', {}, 'Entra en ', el('a', {href: /^https:\/\/([a-z]+\.)?twitch\.tv\//.test(t.codigo.enlace) ? t.codigo.enlace : 'https://www.twitch.tv/activate', target: '_blank', rel: 'noopener', textContent: 'twitch.tv/activate'}), ' con la cuenta de tu canal y comprueba que sale este código:'),
     el('p', {className: 'twCodigo', textContent: t.codigo.codigo}), el('button', {className: 'suave', textContent: 'Cancelar', onclick: () => t.cancelar()}))
   else if (!t.conectado) c.push(el('button', {textContent: 'Conectar mi canal', onclick: () => t.conectar()}))
-  else c.push(el('div', {className: 'fila'}, el('span', {textContent: `Canal: ${t.d.nombre}${t.escucha ? t.lua ? '' : ' (los canjes se abren al empezar a jugar)' : ' (conectando…)'}`}),
+  else c.push(el('div', {className: 'fila'}, el('span', {textContent: `Canal: ${t.d.nombre}${t.escucha ? t.lua ? '' : ' (los canjes se abren al empezar a jugar)' : t.sinPuntos ? ' (sin puntos del canal)' : ' (conectando…)'}`}),
     el('button', {className: 'suave', textContent: 'Desconectar', onclick: () => { if (confirm('Se quitarán de tu canal las recompensas de Pokémon y se devolverán los puntos pendientes. ¿Seguimos?')) t.desconectar() }})))
   if (t.lua) c.push(el('div', {className: 'fila'}, el('button', {className: 'suave', textContent: t.pausa ? 'Reanudar los canjes' : 'Parar los canjes', onclick: () => t.pausar(!t.pausa)})))
   $.cuenta.replaceChildren(...c)

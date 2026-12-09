@@ -67,9 +67,13 @@ end
 local LEGENDARIOS = {[144] = true, [145] = true, [146] = true}
 local function salvaje()
   local vivos = equipo()
-  local n = 5
-  for _, d in ipairs(vivos) do n = math.max(n, nivel(d)) end
-  n = math.max(2, math.min(100, n - math.random(0, 3)))
+  -- Nivel: el del que va primero o la media del equipo (el mas bajo de los dos), de 2 a 5 por debajo, y algo menos en las hordas largas.
+  -- Asi molesta sin hundir al que juega (no puede huir)
+  local suma = 0
+  for _, d in ipairs(vivos) do suma = suma + nivel(d) end
+  local base = #vivos > 0 and math.min(nivel(vivos[1]), suma // #vivos) or 5
+  local n = base - math.random(2, 5) - (base > 12 and ((horda and horda.total or 1) - 1) // 2 or 0)
+  n = math.max(2, math.min(100, n))
   local e
   if quetzal() then
     e = emu.memory.cart0:read16(0x5D32EA + 2 * math.random(0, 0x3CD))       -- su lista sin legendarios, ya recortada a las generaciones de la sala
@@ -81,6 +85,36 @@ local function salvaje()
   if Nuz then Nuz.twitch = true end                                          -- no gasta la captura de la zona
 end
 local function enCombate() return IsInMenu() ~= 0 end
+
+-- En los combates que manda Twitch solo se lucha: ni huir, ni la mochila (asi tampoco se captura). Si se elige otra cosa, el juego vuelve a preguntar
+local preguntado, puesto, visto = {}, false, false
+local function soloLuchar()
+  local G = g()
+  if emu:read32(G.gMainCallback) & ~1 ~= G.BattleMainCB2 & ~1 then preguntado, visto = {}, false return end
+  -- Si cae el tuyo, el juego pregunta «¿Usar el siguiente?» y al decir que no intenta huir. Mientras tanto se le dice que es de entrenador:
+  -- asi salta directamente a elegir otro, como contra un entrenador
+  local hp = quetzal() and emu:read16(0x202305C + 0x2A) or emu:read16(0x2023BE4 + 0x28)
+  local t = emu:read32(G.gBattleTypeFlags)
+  if hp > 0 then visto = true end
+  local caido = visto and hp == 0 and emu:read8(MPBattleAddress[GameID].outcome) == 0
+  if caido and t & 8 == 0 then emu:write32(G.gBattleTypeFlags, t | 8) puesto = true
+  elseif not caido and puesto then emu:write32(G.gBattleTypeFlags, t & ~8) puesto = false end
+  local ex = emu:read32(G.gBattleControllerExecFlags)
+  for b = 0, 2, 2 do
+    local base = quetzal() and emu:read32(0x2023538) or nil
+    local A = (base and base + 0x24 or 0x2022BC4) + b * 0x200
+    local B = (base and base + 0x824 or 0x20233C4) + b * 0x200
+    if ex & 1 << b ~= 0 then preguntado[b] = emu:read8(A) == 18 or nil
+    elseif preguntado[b] then
+      preguntado[b] = nil
+      local a = emu:read8(B + 1)
+      if a ~= 0 and a ~= 2 then
+        emu:write8((quetzal() and 0x202339C or 0x2023E82) + b, quetzal() and 1 or 0)
+        _log("@aviso Contra los salvajes de Twitch solo se puede luchar: ni huir ni capturar.")
+      end
+    end
+  end
+end
 
 -- ------------------------------------------------------------------ los canjes.  Devuelven true y un texto, o false y el motivo. nil: ya contestara
 local function parecido(a, b) return a:lower():gsub("[^%w]", "") == b:lower():gsub("[^%w]", "") end
@@ -162,6 +196,7 @@ local function paso()
   if horda and horda.luchando then                                          -- dentro de un combate de la horda
     if enCombate() then
       horda.visto = true
+      soloLuchar()
       if horda.id then contestar(horda.id, true, tostring(horda.total)) horda.id = nil end
       return
     end

@@ -104,3 +104,13 @@ function _presentes(t)                    -- la sala avisa de quien esta
   anunciar()
   for k, s in pairs(vivas) do if not PRESENTES[s.con] then s.cerrada = true vivas[k] = nil end end
 end
+
+-- Para la pagina: si se esta en un combate compartido y si se puede acelerar (@mapa2). Con mas gente no se acelera andando: los demas lo verian a saltos
+function _prisa()
+  if Duo.activo then return "@lucha" end
+  if Duo.reto or Duo.fase() ~= "nil" then return "@mapa" end
+  local g = GameID and gAddress[GameID]
+  if not g or not g.gLockControls or IsInMenu() ~= 0 or emu:read8(g.gLockControls) ~= 0 then return "@mapa2" end
+  for n = 1, Duo.MAX do if n ~= Duo.yo and Duo.hay(n) then return "@mapa" end end
+  return "@mapa2"
+end

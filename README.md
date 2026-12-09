@@ -21,7 +21,7 @@ También se elige hasta qué generación salen los Pokémon al azar (de la 1.ª 
 
 Las reglas de Quetzal (región, aleatorio, Nuzlocke, dificultad…) se eligen en la sala y son iguales para todos: al empezar una partida nueva, la página las pone sola y el juego no las pregunta.
 
-En la página hay un control de volumen y una ventana para elegir las teclas; se recuerdan en cada navegador.
+En la página hay un control de volumen y una ventana para elegir las teclas; se recuerdan en cada navegador. Manteniendo Espacio (o el gatillo derecho del mando) el juego va a x2: en textos, menús y combates propios, y también andando si no hay nadie más en la sala. En los combates compartidos no, porque van sincronizados.
 
 Para probarlo en local: `npm install` y `npm start`.
 

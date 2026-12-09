@@ -1,7 +1,7 @@
 // Puntos del canal de Twitch: los espectadores los cambian por ayudas o faenas dentro del juego. Todo pasa entre este navegador y Twitch;
 // nuestro servidor solo lleva los avisos hasta la capa de OBS (obs.html) y nunca ve la llave de la cuenta.
 // APLICACION: el "Client ID" de la aplicacion dada de alta en dev.twitch.tv (tipo publico). No es secreto. Vale el mismo para todos los canales.
-export const APLICACION = ''
+export const APLICACION = 'pqlgrzfm26wqn05gjm2aabg8i7ou4q'
 const PERMISO = 'channel:manage:redemptions'
 const AVISO_MATAR = 60                                        // segundos entre que se anuncia y que cae
 export const CANJES = {                                       // titulo (no se repite en un canal, 45 letras), puntos, espera en segundos, veces por directo
@@ -19,10 +19,10 @@ const limpio = t => String(t || '').normalize('NFC').replace(/[^\p{L}\p{N} _-]/g
 
 export class Twitch {
   // guardar/leer: donde se recuerda.  ver: avisa de que algo ha cambiado.  decir: cartel para quien juega.  capa: manda un aviso a OBS
-  constructor({app = APLICACION, leer, guardar, ver = () => {}, decir = () => {}, capa = () => {}, id = 'https://id.twitch.tv/oauth2', api = 'https://api.twitch.tv/helix', eventos = 'wss://eventsub.wss.twitch.tv/ws', aviso = AVISO_MATAR}) {
-    Object.assign(this, {app, guardarFuera: guardar, ver, decir, capa, id, api, eventos, aviso})
+  constructor({app = APLICACION, leer, guardar, ver = () => {}, decir = () => {}, capa = () => {}, id = 'https://id.twitch.tv/oauth2', api = 'https://api.twitch.tv/helix', eventos = 'wss://eventsub.wss.twitch.tv/ws', aviso = AVISO_MATAR, espera = 300}) {
+    Object.assign(this, {app, guardarFuera: guardar, ver, decir, capa, id, api, eventos, aviso, espera})
     this.d = Object.assign({llave: null, refresco: null, canal: null, nombre: '', precios: {}, hechos: {}, recompensas: {}}, leer() || {})
-    this.cola = []; this.actual = null; this.lua = null; this.pausa = false; this.vistos = new Set(); this.estado = ''; this.codigo = null; this.n = 0
+    this.cola = []; this.actual = null; this.lua = null; this.pausa = false; this.vistos = new Set(); this.estado = ''; this.codigo = null; this.n = 0; this.sinPuntos = false
   }
   guardar() { this.guardarFuera(this.d) }
   pon(t) { this.estado = t; this.ver() }
@@ -80,7 +80,7 @@ export class Twitch {
       return r.status === 204 ? {} : r.json()
     }
   }
-  olvidar() { this.parar(); Object.assign(this.d, {llave: null, refresco: null, canal: null, nombre: '', recompensas: {}}); this.cola = this.cola.filter(c => c.prueba); this.guardar() }
+  olvidar() { this.parar(); this.sinPuntos = this.escucha = false; Object.assign(this.d, {llave: null, refresco: null, canal: null, nombre: '', recompensas: {}}); this.cola = this.cola.filter(c => c.prueba); this.guardar() }
   async desconectar() {                                        // quita del canal lo que pusimos, devolviendo lo pendiente
     for (const c of this.cola.splice(0)) await this.cerrar(c, false).catch(() => {})
     await this.cerrarPendientes()
@@ -108,9 +108,9 @@ export class Twitch {
     }
     this.d.recompensas = ids; this.guardar()
   }
-  async actualizar() { if (this.conectado) try { await this.poner(); this.pon('') } catch (e) { this.pon(this.explica(e)) } }
+  async actualizar() { if (this.sinPuntos) return this.empezar(); if (this.conectado) try { await this.poner(); this.pon('') } catch (e) { this.pon(this.explica(e)) } }
   explica(e) {
-    if (e.status === 403) return 'Twitch dice que este canal todavía no puede usar puntos del canal. Actívalos en tu Panel de control del creador.'
+    if (e.status === 403) return 'Twitch dice que este canal todavía no puede usar los puntos del canal con esta web: pide ser afiliado o socio. Si acabas de activarlos, puede tardar. Se vuelve a intentar solo cada pocos minutos.'
     if (/DUPLICATE/i.test(e.message)) return 'Ya hay en el canal una recompensa con el mismo nombre. Bórrala en Twitch y vuelve a probar.'
     if (/TOO_MANY/i.test(e.message)) return 'El canal ya tiene las 50 recompensas que permite Twitch.'
     return 'No se ha podido hablar con Twitch. ' + e.message
@@ -123,11 +123,15 @@ export class Twitch {
   // ---------------------------------------------------------------- escuchar los canjes
   async empezar() {
     if (!this.conectado) return
-    this.parar(); const vez = this.vez
-    try { await this.quien(); this.guardar(); await this.poner(); this.pon('') } catch (e) { if (this.conectado) this.pon(this.explica(e)); if (e.status === 403) return }
+    this.parar(); this.escucha = false; const vez = this.vez
+    try { await this.quien(); this.guardar(); await this.poner(); this.sinPuntos = false; this.pon('') } catch (e) { if (!this.conectado || vez !== this.vez) return; if (e.status === 403) { this.faltanPuntos(e); return } this.sinPuntos = false; this.pon(this.explica(e)) }
     if (!this.conectado || vez !== this.vez) return
     this.hora = setInterval(() => this.quien().catch(() => {}), 3600e3)
     this.escuchar(this.eventos)
+  }
+  faltanPuntos(e) {                                            // el canal aun no tiene puntos: se prueba otra vez dentro de un rato, o al empezar a jugar
+    this.parar(); this.escucha = false; this.sinPuntos = true; this.pon(this.explica(e))
+    this.otra = setTimeout(() => this.empezar(), this.espera * 1000)
   }
   parar() { this.vez = (this.vez || 0) + 1; clearInterval(this.hora); clearTimeout(this.reloj); clearTimeout(this.otra); const w = this.ws; this.ws = null; try { w?.close() } catch {} }
   escuchar(url, viejo) {
@@ -146,7 +150,7 @@ export class Twitch {
           await this.pedir('POST', '/eventsub/subscriptions', {}, {type: 'channel.channel_points_custom_reward_redemption.add', version: '1', condition: {broadcaster_user_id: this.d.canal}, transport: {method: 'websocket', session_id: p.session.id}})
           this.intentos = 0; this.escucha = true; this.pon('')
           await this.atrasados()
-        } catch (e) { if (this.ws === w) { this.pon(this.explica(e)); w.onclose = null; try { w.close() } catch {} if (e.status !== 403 && this.conectado) this.volver() } }
+        } catch (e) { if (this.ws === w && e.status === 403) this.faltanPuntos(e); else if (this.ws === w) { this.pon(this.explica(e)); w.onclose = null; try { w.close() } catch {} if (this.conectado) this.volver() } }
       } else if (t === 'session_reconnect') this.escuchar(p.session.reconnect_url, w)
       else if (t === 'revocation') { this.olvidar(); this.pon('Twitch ha retirado el permiso. Vuelve a conectar el canal.') }
       else if (t === 'notification' && !this.vistos.has(message_id)) { this.vistos.add(message_id); this.llega(p.event) }

@@ -435,8 +435,8 @@ const carteles = []
 alDecir(t => orden('@aviso ' + t))
 function orden(t) {                                          // avisos de los guiones a la pagina
   if (t.startsWith('@dice ')) dicho = t.slice(6)
-  else if (t === '@lucha') lucha = true
-  else if (t === '@mapa') lucha = false
+  else if (t === '@lucha') { lucha = true; puedeX2 = false }
+  else if (t === '@mapa' || t === '@mapa2') { lucha = false; puedeX2 = t === '@mapa2' }
   else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
   else if (t === '@poniendoreglas') { poniendo = true; tapa('Poniendo las reglas de la sala…') }
   else if (t === '@listoreglas') { poniendo = false; setTimeout(() => { if (!poniendo) tapa('') }, 500) }
@@ -488,7 +488,8 @@ function cartel() {
   $('cartel').textContent = carteles[0]; $('cartel').hidden = false
   setTimeout(() => { carteles.shift(); if (carteles.length) cartel(); else $('cartel').hidden = true }, 6000)
 }
-let lucha = false, vuelta = 0
+let lucha = false, puedeX2 = false, vuelta = 0      // puedeX2: lo dice _prisa, en web.lua
+const X2 = 10                                                // el boton de acelerar: va detras de los diez de la consola
 const CUADRO = 1000 / 59.7275
 let antes = 0, debe = 0, nuevo = false, teclas = 0, toque = 0, dentro = false      // toque: para que no se pierda una pulsacion muy corta
 window.cuenta = {cuadros: 0, esperas: 0, peor: 0}
@@ -497,19 +498,25 @@ function tic() {
   dentro = true
   try {
     for (const [de, d] of entrada.splice(0)) { const p = pon(d); M._web_recibir(de, p, d.length); M._free(p) }
-    if (++vuelta % 16 === 0) lua('_log(Duo.activo and "@lucha" or "@mapa")')
+    if (++vuelta % 16 === 0) lua('_log(_prisa())')
     const ya = performance.now()
-    debe = Math.min(debe + (ya - antes) / CUADRO, 6); antes = ya
+    const x2 = puedeX2 && ((teclas | mando(true)) >> X2 & 1) === 1
+    debe = Math.min(debe + (ya - antes) / CUADRO * (x2 ? 2 : 1), 6); antes = ya
     while (debe >= 1) {
       if (window.programa) window.programa()
-      if (M._web_cuadro(teclas | toque | mando() | (window.autoteclas || 0))) { cuenta.esperas++; break }
+      if (M._web_cuadro((teclas | toque | mando() | (window.autoteclas || 0)) & 1023)) { cuenta.esperas++; break }
       toque = 0; debe--; nuevo = true; cuenta.cuadros++
       const n = M._web_sonido()
-      if (son && n && !callado) { const p = M._web_audio() >> 1; const a = M.HEAP16.slice(p, p + n * 2); son.port.postMessage(a, [a.buffer]) }
+      if (son && n && !callado) { const p = M._web_audio() >> 1; const a = x2 ? mitad(M.HEAP16.subarray(p, p + n * 2)) : M.HEAP16.slice(p, p + n * 2); son.port.postMessage(a, [a.buffer]) }
     }
     echar()
     cuenta.peor = Math.max(cuenta.peor, performance.now() - ya)
   } finally { dentro = false }
+}
+function mitad(a) {                                          // a x2 sale el doble de sonido: se junta de dos en dos para que no se amontone
+  const r = new Int16Array((a.length >> 2) * 2)
+  for (let i = 0, k = 0; i < r.length; i += 2, k += 4) { r[i] = (a[k] + a[k + 2]) >> 1; r[i + 1] = (a[k + 1] + a[k + 3]) >> 1 }
+  return r
 }
 function dibujar() {
   requestAnimationFrame(dibujar)
@@ -522,15 +529,15 @@ function dibujar() {
 
 // ------------------------------------------------------------------ botones
 const recuerda = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v } catch {} }
-const BOTONES = [[6, 'Arriba'], [7, 'Abajo'], [5, 'Izquierda'], [4, 'Derecha'], [0, 'Botón A (aceptar, hablar)'], [1, 'Botón B (cancelar, correr)'], [3, 'START (menú)'], [2, 'SELECT'], [9, 'L'], [8, 'R']]
-const DE_SERIE = [['KeyX', 'X'], ['KeyZ', 'Z'], ['Backspace', 'Retroceso'], ['Enter', 'Intro'], ['ArrowRight', '→'], ['ArrowLeft', '←'], ['ArrowUp', '↑'], ['ArrowDown', '↓'], ['KeyS', 'S'], ['KeyA', 'A']]
+const BOTONES = [[6, 'Arriba'], [7, 'Abajo'], [5, 'Izquierda'], [4, 'Derecha'], [0, 'Botón A (aceptar, hablar)'], [1, 'Botón B (cancelar, correr)'], [3, 'START (menú)'], [2, 'SELECT'], [9, 'L'], [8, 'R'], [X2, 'Acelerar x2 (mantener)']]
+const DE_SERIE = [['KeyX', 'X'], ['KeyZ', 'Z'], ['Backspace', 'Retroceso'], ['Enter', 'Intro'], ['ArrowRight', '→'], ['ArrowLeft', '←'], ['ArrowUp', '↑'], ['ArrowDown', '↓'], ['KeyS', 'S'], ['KeyA', 'A'], ['Space', 'Espacio']]
 const NOMBRES = {' ': 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', AltGraph: 'Alt Gr', Tab: 'Tabulador', CapsLock: 'Bloq Mayús', Delete: 'Supr', Insert: 'Insertar', Home: 'Inicio', End: 'Fin', PageUp: 'Re Pág', PageDown: 'Av Pág', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Dead: 'Tilde'}
 let mias = DE_SERIE, MAPA = {}, espera = -1                   // mias[boton] = [tecla, nombre].  espera: boton al que se le esta cambiando la tecla
-try { const m = JSON.parse(recuerda('teclas') || 'null'); if (m?.length === 10 && m.every(x => typeof x[0] === 'string' && typeof x[1] === 'string')) mias = m } catch {}
+try { const m = JSON.parse(recuerda('teclas') || 'null'); if (m?.length === X2) m.push([['Space', 'Espacio'], ['KeyC', 'C'], ...DE_SERIE].find(t => !m.some(x => x[0] === t[0])) || ['KeyV', 'V']); if (m?.length === X2 + 1 && m.every(x => typeof x[0] === 'string' && typeof x[1] === 'string')) mias = m } catch {}      // las guardadas antes de haber x2 tenian una menos
 function verTeclas() {
   MAPA = Object.fromEntries(mias.map(([c], i) => [c, i]))
   const n = i => mias[i][1]
-  $('teclas').textContent = `Moverse: ${n(6)} ${n(7)} ${n(5)} ${n(4)} · Botón A: ${n(0)} · Botón B: ${n(1)} · START: ${n(3)} · SELECT: ${n(2)} · L: ${n(9)} · R: ${n(8)}`
+  $('teclas').textContent = `Moverse: ${n(6)} ${n(7)} ${n(5)} ${n(4)} · Botón A: ${n(0)} · Botón B: ${n(1)} · START: ${n(3)} · SELECT: ${n(2)} · L: ${n(9)} · R: ${n(8)} · Acelerar x2: mantén ${n(X2)}`
   for (const b of $('listaTeclas').querySelectorAll('button')) { const i = +b.dataset.b; b.textContent = espera === i ? 'Pulsa una tecla…' : n(i); b.classList.toggle('mio', espera === i) }
 }
 for (const [i, t] of BOTONES) {
@@ -555,22 +562,23 @@ $('ventanaTeclas').addEventListener('keydown', e => {
 })
 $('ventanaTeclas').addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault() })      // que soltar el espacio no vuelva a pulsar el boton
 verTeclas()
-addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); if (teclaCuadro(MAPA[e.code], e.repeat)) return; teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
-addEventListener('keyup', e => { if (e.code in MAPA) teclas &= ~(1 << MAPA[e.code]) })
+addEventListener('keydown', e => { if (jugando && !$('ventanaTeclas').open && e.code in MAPA) { e.preventDefault(); if (MAPA[e.code] === X2) { teclas |= 1 << X2; return } if (teclaCuadro(MAPA[e.code], e.repeat)) return; teclas |= 1 << MAPA[e.code]; toque |= 1 << MAPA[e.code] } })
+addEventListener('keyup', e => { if (jugando && !$('ventanaTeclas').open && e.code === 'Space' && MAPA.Space === X2) e.preventDefault(); if (e.code in MAPA) teclas &= ~(1 << MAPA[e.code]) })
 addEventListener('blur', () => { teclas = 0 })
 for (const b of document.querySelectorAll('[data-k]')) {
   const k = 1 << b.dataset.k
-  b.onpointerdown = e => { e.preventDefault(); if (teclaCuadro(+b.dataset.k)) return; teclas |= k; toque |= k }
+  b.onpointerdown = e => { e.preventDefault(); if (+b.dataset.k === X2) { teclas |= k; return } if (teclaCuadro(+b.dataset.k)) return; teclas |= k; toque |= k }
   b.onpointerup = b.onpointercancel = b.onpointerleave = () => { teclas &= ~k }
   b.oncontextmenu = e => e.preventDefault()
 }
 let mandoAntes = 0
-function mando() {
+function mando(soloMirar) {                                  // soloMirar: sin dar por leidas las pulsaciones
   let t = 0
   for (const g of navigator.getGamepads?.() || []) if (g) {
     const b = i => g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0
-    t |= (b(0) && 1) | (b(1) || b(2) ? 2 : 0) | (b(8) && 4) | (b(9) && 8) | (b(15) || x > .5 ? 16 : 0) | (b(14) || x < -.5 ? 32 : 0) | (b(12) || y < -.5 ? 64 : 0) | (b(13) || y > .5 ? 128 : 0) | (b(5) && 256) | (b(4) && 512)
+    t |= (b(0) && 1) | (b(1) || b(2) ? 2 : 0) | (b(8) && 4) | (b(9) && 8) | (b(15) || x > .5 ? 16 : 0) | (b(14) || x < -.5 ? 32 : 0) | (b(12) || y < -.5 ? 64 : 0) | (b(13) || y > .5 ? 128 : 0) | (b(5) && 256) | (b(4) && 512) | (b(7) && 1 << X2)
   }
+  if (soloMirar) return t
   const nuevas = t & ~mandoAntes; mandoAntes = t
   if (!$('cuadro').hidden) { for (let k = 0; k < 8; k++) if (nuevas & 1 << k) teclaCuadro(k); return 0 }
   return t

@@ -62,7 +62,10 @@ end
 local function apuntarFamilias()             -- las del equipo y las que la Pokedex da por atrapadas
   local hay = false
   local function una(s) if s and s > 0 and s < T.n then local f = familia(s) if not N.fam[f] then N.fam[f] = true hay = true end end end
-  for i = 0, math.min(emu:read8(g.gPartyCount), 6) - 1 do una(especie(g.gParty + i * 100)) end
+  for i = 0, math.min(emu:read8(g.gPartyCount), 6) - 1 do
+    local d = g.gParty + i * 100
+    if not N.caidos[emu:read32(d)] then una(especie(d)) end        -- (los que no valen, como los de Twitch, no cuentan)
+  end
   local b = emu:read32(g.gSaveBlock2Ptr) + 0x28
   for s = 1, T.n - 1 do
     local d = emu:read16(ROM + T.dex + 2 * s)
