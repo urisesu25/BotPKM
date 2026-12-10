@@ -19,7 +19,7 @@ function capa(m) {
 }
 // El equipo, para la barra de la capa de OBS. Solo si se usa la capa (se ha copiado su enlace o mandado un aviso de prueba) o Twitch esta conectado
 export function equipoCapa(t) {
-  let usa = false; try { usa = !!localStorage.twitchObs } catch {}
+  let usa = false; try { usa = !!(localStorage.twitchObs || localStorage.twitchCapa) } catch {}      // twitchCapa: ya se copio el enlace alguna vez
   if (!usa && !twitch.conectado) return
   capa({t: 'equipo', l: t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', vario: vario === '1', mote: mote.join(',')} }) : []})
 }
