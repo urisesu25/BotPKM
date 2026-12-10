@@ -213,7 +213,7 @@ local function pintar(n)
     for j = 1, D.MAX do
       local x = grupo[j]
       if x then
-        l[#l + 1] = {6, y, x.nombre}
+        l[#l + 1] = {6, y, x.nombre:sub(1, 10)}
         for i, v in ipairs({x.atrapados, x.rivales, x.mios, x.entrenadores}) do l[#l + 1] = {60 + i * 38, y, tostring(v), true} end
         y = y + (cuantos > 5 and 8 or 16)
       end

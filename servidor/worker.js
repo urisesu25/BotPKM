@@ -48,7 +48,7 @@ export class Avisos extends DurableObject {
 const VALE = {tam: v => [2, 3, 4, 6].includes(v), juego: v => ['', 'LGPIKA', 'ROJOFUEGO', 'QUETZAL'].includes(v), gen: v => Number.isInteger(v) && v >= 1 && v <= 9, quetzal: v => typeof v === 'string' && /^([0-3][0-9a-z]{75})?$/.test(v)}
 const SITIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]       // 1 a 6, equipo rojo; 7 a 12, equipo azul. Se usan los primeros de cada uno
 const TIENE = v => /^[012]{3}$/.test(v) ? v : ''                // que juegos tiene cada uno en su navegador (ver web/archivos.js)
-const limpio = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 9)
+const limpio = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16)
 
 export class Sala extends DurableObject {
   constructor(ctx, env) {
@@ -108,7 +108,7 @@ export class Sala extends DurableObject {
       if (o?.ws && o.ws !== ws) { o.ws.serializeAttachment({}); try { o.ws.close(4003, 'otra ventana') } catch {} }
       if (yo && yo !== n) delete this.puestos[yo]
       let nombre = limpio(m.nombre) || 'JUGADOR' + n
-      for (const k in this.puestos) if (+k !== n && this.puestos[k].nombre.toLowerCase() === nombre.toLowerCase()) nombre = nombre.slice(0, 8) + n
+      for (const k in this.puestos) if (+k !== n && this.puestos[k].nombre.toLowerCase() === nombre.toLowerCase()) nombre = nombre.slice(0, 14) + n
       this.puestos[n] = {ws, nombre, llave, jugando: false, vez: m.vez >>> 0, tiene: TIENE(m.tiene)}
       this.apunta(n)
       ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre}))
