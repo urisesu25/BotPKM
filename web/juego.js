@@ -3,7 +3,7 @@ import {CLASES, comoEs, sacarJuegos} from './archivos.js'
 import {AZAR, CON_GEN, QUETZAL, REGIONES, leerCodigo, leerQuetzal, nuevoCodigo, reglasAzar, textoQuetzal} from './opciones.js'
 import {Partidas, dueno} from './partidas.js'
 import {Red, Presentes} from './red.js'
-import {twitch, alDecir, copiaFuera} from './twitchpanel.js'
+import {twitch, alDecir, copiaFuera, equipoCapa} from './twitchpanel.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
@@ -440,6 +440,7 @@ function orden(t) {                                          // avisos de los gu
   else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
   else if (t === '@poniendoreglas') { poniendo = true; tapa('Poniendo las reglas de la sala…') }
   else if (t === '@listoreglas') { poniendo = false; setTimeout(() => { if (!poniendo) tapa('') }, 500) }
+  else if (t.startsWith('@equipo')) equipoCapa(t.slice(8))
   else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
   else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())

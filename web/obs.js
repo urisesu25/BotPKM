@@ -1,5 +1,6 @@
 // Capa de avisos para OBS: recibe los canjes y los ensena de uno en uno. En un navegador normal, obs.html#...&demo ensena ejemplos
-const $ = i => document.getElementById(i), [ver, demo] = location.hash.slice(1).split('&')
+const $ = i => document.getElementById(i), [ver, ...extra] = location.hash.slice(1).split('&'), demo = extra.includes('demo'), soloEquipo = extra.includes('equipo')
+if (soloEquipo) document.body.classList.add('equipo')
 const bola = '<circle cx="24" cy="24" r="20" fill="#fff" stroke="#111" stroke-width="3"/><path d="M4 24a20 20 0 0 1 40 0z" fill="#e8453c" stroke="#111" stroke-width="3"/><circle cx="24" cy="24" r="6" fill="#fff" stroke="#111" stroke-width="3"/>'
 const DIBUJO = {
   balls: bola,
@@ -50,7 +51,34 @@ function condena(m) {
   const pinta = () => { const s = Math.max(0, Math.ceil((fin - Date.now()) / 1000)); b.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; if (!s) { clearInterval(r); setTimeout(() => d.remove(), 1500) } }, r = setInterval(pinta, 250)
   pinta()
 }
-function llega(m) { if (m.t === 'condena') condena(m); cola.push(m); if (cola.length > 30) cola.shift(); sigue() }
+// ------------------------------------------------------------------ barra del equipo
+const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'
+function equipo(l) {
+  const b = $('barra'); if (!b) return
+  if (!b.children.length) for (let i = 0; i < 6; i++) b.insertAdjacentHTML('beforeend', '<div class="hueco"><div class="bola"></div><div class="nv"></div><div class="vida"><i></i></div></div>')
+  ;[...b.children].forEach((h, i) => {
+    const p = l[i], img = h.querySelector('img')
+    h.className = 'hueco' + (p ? ' lleno' : '') + (p && !p.n ? ' huevo' : '') + (p?.caido || (p && p.max && !p.ps) ? ' caido' : '')
+    if (!p) { img?.remove(); return }
+    const huevo = !p.n, clave = huevo ? 'huevo' : p.n + (p.vario ? 's' : '')
+    if (h.dataset.clave !== clave) {
+      h.dataset.clave = clave; img?.remove()
+      const im = new Image(); im.alt = ''
+      const quieta = SPR + (p.vario ? 'shiny/' : '') + p.n + '.png'
+      im.src = huevo ? SPR + 'egg.png' : p.n <= 649 ? SPR + 'versions/generation-v/black-white/animated/' + (p.vario ? 'shiny/' : '') + p.n + '.gif' : quieta
+      im.onerror = () => { if (!huevo && im.src !== quieta) im.src = quieta; else im.remove() }
+      h.querySelector('.bola').append(im)
+    }
+    h.querySelector('.nv').textContent = huevo ? 'Huevo' : `${p.mote ? p.mote.slice(0, 12) + ' ' : ''}Nv${p.nv}`
+    const f = p.max ? p.ps / p.max : 0, v = h.querySelector('.vida i')
+    v.style.width = Math.round(f * 100) + '%'; v.className = f <= .2 ? 'poca' : f <= .5 ? 'media' : ''
+  })
+}
+equipo([])
+function llega(m) {
+  if (m.t === 'equipo') { if (Array.isArray(m.l)) equipo(m.l); return }
+  if (soloEquipo) return
+ if (m.t === 'condena') condena(m); cola.push(m); if (cola.length > 30) cola.shift(); sigue() }
 let intento = 0
 function conectar() {
   const w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/avisos?ver=${ver}`)
@@ -61,4 +89,5 @@ function conectar() {
 }
 if (/^[0-9a-f]{32}$/.test(ver)) conectar()
 else if (!demo) $('falta').hidden = false
-if (demo) [{t: 'canje', que: 'balls', quien: 'Ana'}, {t: 'canje', que: 'vida', quien: 'Luis', texto: 'Pikachu'}, {t: 'canje', que: 'horda', quien: 'Marta', texto: '3'}, {t: 'condena', quien: 'Pepe', texto: 'Charmander', seg: 60}].forEach(llega)
+if (demo && soloEquipo) equipo([{n: 6, nv: 36, ps: 90, max: 110, mote: 'Charizard'}, {n: 25, nv: 30, ps: 10, max: 70, vario: true}, {n: 908, nv: 28, ps: 40, max: 80}, {n: 143, nv: 31, ps: 0, max: 150, caido: true}, {n: 0}])
+else if (demo) [{t: 'canje', que: 'balls', quien: 'Ana'}, {t: 'canje', que: 'vida', quien: 'Luis', texto: 'Pikachu'}, {t: 'canje', que: 'horda', quien: 'Marta', texto: '3'}, {t: 'condena', quien: 'Pepe', texto: 'Charmander', seg: 60}].forEach(llega)

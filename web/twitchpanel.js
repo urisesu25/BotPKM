@@ -17,6 +17,12 @@ function capa(m) {
   const w = hilo = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/avisos?llave=${llave()}`)
   w.onopen = () => { for (const x of porMandar.splice(0)) w.send(x) }
 }
+// El equipo, para la barra de la capa de OBS. Solo si se usa la capa (se ha copiado su enlace o mandado un aviso de prueba) o Twitch esta conectado
+export function equipoCapa(t) {
+  let usa = false; try { usa = !!localStorage.twitchObs } catch {}
+  if (!usa && !twitch.conectado) return
+  capa({t: 'equipo', l: t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', vario: vario === '1', mote: mote.join(',')} }) : []})
+}
 export const twitch = new Twitch({leer, guardar, capa, decir: t => decir(t), ver: () => pintar()})
 window.twitch = twitch
 addEventListener('pagehide', () => twitch.cerrarAlSalir())
@@ -60,9 +66,11 @@ v.addEventListener('keyup', e => e.stopPropagation())
 document.body.append(v)
 $.cerrar.onclick = () => v.close()
 $.archivo.onclick = elegirArchivo
-$.aviso.onclick = () => capa({t: 'canje', que: 'balls', quien: 'Prueba', texto: ''})
+const usaCapa = () => { try { localStorage.twitchObs = '1' } catch {} }
+$.aviso.onclick = () => usaCapa() || capa({t: 'canje', que: 'balls', quien: 'Prueba', texto: ''})
 $.copiar.onclick = async () => {
   const t = `${location.origin}/obs#${await huella(llave())}`
+  usaCapa()
   try { await navigator.clipboard.writeText(t); $.copiar.textContent = 'Copiado' } catch { prompt('Copia este enlace:', t) }
   setTimeout(() => { $.copiar.textContent = 'Copiar enlace para OBS' }, 2000)
 }

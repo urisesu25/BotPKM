@@ -53,6 +53,32 @@ local function equipo()                     -- direcciones de los que pueden luc
 end
 local function nivel(d) return emu:read8(d + (quetzal() and 0x58 or 0x54)) end
 
+-- El equipo para la capa de OBS (obs.html#...&equipo): "@equipo nacional,nivel,ps,tope,caido,variocolor,mote;..." cuando cambia, y cada 10 s por si la capa se acaba de abrir
+local function nacional(d)
+  local e
+  if quetzal() then e = emu:read16(d + 0x28) return emu:read16(0x8000000 + 0x555F08 + 2 * e), false end
+  local p, o = emu:read32(d), emu:read32(d + 4)
+  for j, v in ipairs(MPSubOrder[p % 24]) do if v == 1 then e = (emu:read32(d + 32 + (j - 1) * 12) ~ p ~ o) & 0xFFFF end end
+  local t = GameID == "BPR1" and 0xA9E40A or 0x24D7B4
+  return e and e > 0 and emu:read16(0x8000000 + t + 2 * e) or 0, ((o >> 16) ~ (o & 0xFFFF) ~ (p >> 16) ~ (p & 0xFFFF)) < 8
+end
+local dichoEquipo, cuandoEquipo, vueltaEquipo = nil, 0, 0
+local function mandarEquipo()
+  vueltaEquipo = vueltaEquipo + 1
+  if vueltaEquipo % 30 ~= 0 or not GameID or not g() or not D.TAM then return end
+  local t = {}
+  for i = 0, math.min(emu:read8(g().gPartyCount), 6) - 1 do
+    local d = g().gParty + i * D.TAM
+    if huevo(d) then t[#t + 1] = "0,0,0,0,0,0,Huevo"
+    elseif tope(d) > 0 then
+      local n, v = nacional(d)
+      t[#t + 1] = string.format("%d,%d,%d,%d,%d,%d,%s", n, nivel(d), ps(d), tope(d), caido(d) and 1 or 0, v and 1 or 0, (mote(d):gsub("[,;]", "")))
+    end
+  end
+  local s = table.concat(t, ";")
+  if s ~= dichoEquipo or vueltaEquipo - cuandoEquipo >= 600 then dichoEquipo, cuandoEquipo = s, vueltaEquipo _log("@equipo " .. s) end
+end
+
 -- ------------------------------------------------------------------ guiones del juego, en un hueco vacio del cartucho
 local function guion(...)
   local b, c, o = {...}, emu.memory.cart0, GameID == "BPRS" and 0xA90900 or 0x1FFB200
@@ -224,6 +250,7 @@ local function paso()
   if bien == nil then horda.id = p.id else contestar(p.id, bien, t) end
 end
 callbacks:add("frame", function()
+  pcall(mandarEquipo)
   local ok, e = pcall(paso)
   if not ok then
     if Tw.error ~= e then Tw.error = e _log("ERROR twitch: " .. tostring(e)) end
