@@ -40,4 +40,18 @@ Los espectadores de un canal cambian sus puntos del canal por ayudas (Poké Ball
 - `web/obs.html` es la capa de avisos: en OBS, una fuente Navegador con el enlace que da la página.
 - Para enseñar el equipo con [Nuzlocke Overlay](https://github.com/pokejgameryt-ship-it/nuzlocke-overlay), un programa aparte, la página puede ir dejando una copia de la partida en un `.sav` (Chrome o Edge; ese programa no entiende las de Quetzal).
 
-Probado con un Twitch simulado; falta probarlo en un canal real.
+- Contra los salvajes que manda Twitch solo se puede luchar (ni huir ni capturar) y no cuentan para el Nuzlocke. Salen algo por debajo del nivel del equipo.
+
+Probado en un canal real con Quetzal y Rojo Fuego.
+
+## Directo ya montado en OBS
+
+En `obs/Directo Pokemon.json` hay una escena lista para emitir: el juego en un marco azul, dos huecos para las pantallas de los compañeros del equipo rojo (transmisiones de Discord), la barra con tu equipo Pokémon, los avisos de los canjes y el sonido del juego. El fondo y los marcos están en `web/directo/` y la barra del equipo es `obs.html#código&equipo`: se pone sola con el equipo de la partida.
+
+1. En OBS: menú **Colección de escenas → Importar**, elige `Directo Pokemon.json` y después, en el mismo menú, la colección «Directo Pokémon».
+2. En la web, panel **Twitch → «Copiar enlace para OBS»**. En OBS, doble clic en **«Equipo Pokémon»** y en **«Avisos Pokémon»** y cambia `PEGA-AQUI-TU-CODIGO` por lo que va detrás de `#` en tu enlace (en «Equipo Pokémon» deja el `&equipo` del final).
+3. Juega en Chrome con **Pantalla completa**: así el juego entra justo en su marco.
+4. Cuando tus compañeros transmitan por Discord, saca cada transmisión a su propia ventana y elígela en **«Pantalla Rojo 1»** y **«Pantalla Rojo 2»** (doble clic, «Ventana»). No las minimices.
+5. El sonido coge solo el de Chrome. Si también usas «Audio del escritorio», silencia uno de los dos para que no suene doble.
+
+La Poké Ball de los huecos vacíos (`web/bola.png`) es la Poké Ball murciana del autor del directo.

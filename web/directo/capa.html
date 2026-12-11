@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Directo de Pokémon: fondo y marcos para OBS</title>
+<!-- En OBS: fuente de navegador de 1920 x 1080. capa.html?i=fondo (debajo de todo) o capa.html?i=marcos (encima del juego y de las pantallas) -->
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent } img { display: block; width: 100vw; height: 100vh }</style>
+</head>
+<body>
+<img id="capa" alt="">
+<script>document.getElementById('capa').src = (new URLSearchParams(location.search).get('i') === 'marcos' ? 'marcos' : 'fondo') + '.png'</script>
+</body>
+</html>
