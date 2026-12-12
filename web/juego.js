@@ -444,6 +444,11 @@ function orden(t) {                                          // avisos de los gu
   else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
   else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())
+  else if (t === '@aliado') {                                  // en el combate en equipo, el cursor esta en el companero
+    const no = () => { lua('Duo.aliado(false)'); cuadro() }
+    cuadro('⚠ ¡CUIDADO! Vas a atacar a tu compañero. ¿Seguro?', [['Sí, atacarle', '', () => { lua('Duo.aliado(true)'); cuadro() }], ['No', 'Elijo otro objetivo', no]], no)
+    $('cuadro').classList.add('grande'); $('cuadro').querySelectorAll('button')[1].focus()
+  }
   else if (t === '@espero') { $('turno').textContent = 'Esperando a que elija el otro equipo…'; $('turno').hidden = false }
   else if (t === '@yaestan') $('turno').hidden = true
   else if (t.startsWith('@nuz ')) {
@@ -460,6 +465,7 @@ const tapa = t => { $('tapa').textContent = t; $('tapa').hidden = !t }
 function cuadro(titulo, ops, volver) {                       // ops: [texto, detalle, funcion].  Sin nada: lo cierra
   if ($('cuadro').hidden && titulo) desde = performance.now()
   $('cuadro').hidden = !titulo; atras = volver || null
+  $('cuadro').classList.remove('grande')
   if (!titulo) { $('cuadro').replaceChildren(); return }
   const h = document.createElement('h4'), d = document.createElement('div'); h.textContent = titulo; d.className = 'ops'
   for (const [t, det, f] of ops) { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = t; if (det) { s.textContent = det; b.append(s) } b.disabled = !f; b.onclick = f; d.append(b) }

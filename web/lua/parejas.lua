@@ -1053,6 +1053,7 @@ function D.fotograma()
     if F > 60 and IsInMenu() == 0 and not D.reto then terminar() return end      -- de vuelta en el mapa
     if not rivalVisto and F < 600 and not D.reto then completarRival() end
     local b, ahora, orden = buzon[clave], D.pulsadas and D.pulsadas() or emu:getKeys(), D.orden or 0
+    if D.cuidarAliado then ahora = D.cuidarAliado(ahora, F, b[D.yo]) end
     D.orden = nil
     b[D.yo][F + D.retardo] = {ahora, orden}
     local d = string.pack("<I4I4HH", clave, F + D.retardo, ahora, orden)
@@ -1132,6 +1133,36 @@ local DATOS = {                             -- ctl: que lleva a cada luchador.  
   BPEE = {com = 0x202339C, ctl = 0x3005580, rnd = 0x80A69D0, clase = 16, cara = 18, IA = 0x854E920, ptr = 0x2023538, mov = 0x854FB48, tam = 24, obj = 8, nom = 0x853156E, largo = 17, ent = 32, ennom = 19, entr = 0x851C23C},
 }
 local function dat() return DATOS[GameID] end
+
+-- Aviso al apuntar al companero: al elegir a quien atacar, si el cursor esta en el aliado y se pulsa A, ese A no se manda
+-- y la pagina pregunta (@aliado). Si: se manda el A.  No: se sigue eligiendo.
+-- {funcion del juego que elige el objetivo, donde guarda el cursor}
+local ELEGIR_OBJ = {BPRS = {0x802E5F9, 0x3004F44}, BPR1 = {0x802E675, 0x3004FF4}, BPEE = {0x808E04D, 0x3005570}}
+local al = {antes = 0}                      -- estado: nil, "pregunta" o fotogramas de A que quedan por mandar
+function D.aliado(si) if al.estado == "pregunta" then al.estado = si and 2 or nil end end
+function D.cuidarAliado(k, f, mias)
+  local antes = al.antes
+  al.antes = k
+  if al.estado == "pregunta" then return 0 end
+  if al.estado then al.estado = al.estado > 1 and al.estado - 1 or nil return k | 1 end
+  local x = ELEGIR_OBJ[GameID]
+  if not x or turno() ~= D.yo then al.pend = nil return k end
+  local c, b = dat().ctl, nil
+  for i = 0, 3 do if emu:read32(c + i * 4) == x[1] then b = i end end
+  if not b then al.pend = nil return k end
+  if k & 1 ~= 0 and antes & 1 == 0 then al.pend = true end
+  if not al.pend then return k end
+  for g = f, f + D.retardo - 1 do local t = mias[g] if t and t[1] ~= 0 then return k & ~1 end end      -- aun quedan teclas mias por llegar al juego
+  al.pend = nil
+  if emu:read8(x[2]) == b ~ 2 then
+    al.estado = "pregunta"
+    if WEB then _log("@aliado") end
+    log("¡Cuidado! Vas a atacar a tu companero")
+    return 0
+  end
+  al.estado = 1
+  return k | 1
+end
 local RARAS = {[0] = " ", [1] = "À", [2] = "Á", [6] = "É", [0xE] = "Ó", [0x12] = "Ú", [0x14] = "Ñ", [0x5A] = "Í", [0x17] = "á", [0x1B] = "é", [0x6F] = "í", [0x23] = "ó", [0x27] = "ú", [0x28] = "ü",
   [0x29] = "ñ", [0xAB] = "!", [0xAC] = "?", [0xAD] = ".", [0xAE] = "-", [0xB4] = "'", [0xB5] = "♂", [0xB6] = "♀", [0xB8] = ",", [0xBA] = "/", [0xF0] = ":"}
 local function texto(s)
