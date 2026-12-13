@@ -44,6 +44,6 @@
     ]
   },
   "vars": {
-    "ESPEJO": ""
+    "ESPEJO": "https://botpkm.onrender.com"
   }
 }
