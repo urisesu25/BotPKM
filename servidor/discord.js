@@ -65,9 +65,22 @@ export async function discord(q, env, origen) {
     if (o.aleatorio) reglas.push(o.aleatorio === 'D' ? 'Aleatorio: cada jugador tiene sus propios Pokémon cambiados.' : 'Aleatorio: Pokémon cambiados al azar, los mismos para todos los de la sala.')
     if (azar) reglas.push(...reglasAzar(leerCodigo(codigo), o.juego === 'Rojo Fuego'))
   }
+  // Los días de fútbol las operadoras bloquean Cloudflare y la web normal no carga: entonces el botón lleva a la entrada de reserva
+  const espejo = (env.ESPEJO || '').replace(/\/$/, ''), futbol = await hayFutbol(espejo)
+  const normal = origen + '/?sala=' + codigo, reserva = espejo && espejo + '/?sala=' + codigo
+  const botones = futbol && reserva
+    ? [{type: 2, style: 5, label: 'Entrar en la sala', url: reserva}, {type: 2, style: 5, label: 'Entrada normal', url: normal}]
+    : [{type: 2, style: 5, label: 'Entrar en la sala', url: normal}, ...(reserva ? [{type: 2, style: 5, label: 'Entrada de reserva (si no carga)', url: reserva}] : [])]
+  const aviso = futbol && reserva ? '\n\n⚽ Ahora hay fútbol y algunas operadoras bloquean la web normal: el botón usa la entrada de reserva.' : ''
   return JSONR({type: 4, data: {
     allowed_mentions: {parse: []},
-    embeds: [{title: 'Sala ' + codigo + ' · ' + o.juego, color: 0xFFCF3F, description: reglas.map(x => '• ' + x).join('\n') + '\n\nEntrad, sentaos y pulsad «Jugar». La primera vez, cada uno añade el juego desde su ordenador.'}],
-    components: [{type: 1, components: [{type: 2, style: 5, label: 'Entrar en la sala', url: origen + '/?sala=' + codigo}]}],
+    embeds: [{title: 'Sala ' + codigo + ' · ' + o.juego, color: 0xFFCF3F, description: reglas.map(x => '• ' + x).join('\n') + '\n\nEntrad, sentaos y pulsad «Jugar». La primera vez, cada uno añade el juego desde su ordenador.' + aviso}],
+    components: [{type: 1, components: botones}],
   }})
+}
+// ¿Hay fútbol ahora? Se lo pregunta a la entrada de reserva (espejo/main.ts), que lo mira en hayahora.futbol.
+// Si no contesta a tiempo (Discord solo espera 3 segundos), se da por no sabido y salen los dos botones.
+async function hayFutbol(espejo) {
+  if (!espejo) return false
+  try { const r = await fetch(espejo + '/futbol', {signal: AbortSignal.timeout(1500)}); return r.ok && (await r.json()).bloqueo === true } catch { return false }
 }
