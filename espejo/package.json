@@ -1,0 +1,9 @@
+{
+  "name": "botpkm-espejo",
+  "private": true,
+  "type": "module",
+  "description": "Entrada de reserva de la web para los días de fútbol",
+  "scripts": { "start": "node servidor.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -78,7 +78,7 @@ export async function discord(q, env, origen) {
     components: [{type: 1, components: botones}],
   }})
 }
-// ¿Hay fútbol ahora? Se lo pregunta a la entrada de reserva (espejo/main.ts), que lo mira en hayahora.futbol.
+// ¿Hay fútbol ahora? Se lo pregunta a la entrada de reserva (espejo/servidor.js), que lo mira en hayahora.futbol.
 // Si no contesta a tiempo (Discord solo espera 3 segundos), se da por no sabido y salen los dos botones.
 async function hayFutbol(espejo) {
   if (!espejo) return false

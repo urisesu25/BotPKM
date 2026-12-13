@@ -26,6 +26,12 @@ export default {
     if (u.pathname === '/preparar-bot' && q.method === 'GET') return preparar(env, u.origin)
     return env.ASSETS.fetch(q)
   },
+  // Cada 10 minutos: un toque a la entrada de reserva (espejo/servidor.js, en Render) para que no se duerma.
+  // Render apaga lo gratis tras 15 minutos sin visitas y luego tarda un minuto en despertar.
+  async scheduled(e, env, ctx) {
+    const espejo = (env.ESPEJO || '').replace(/\/$/, '')
+    if (espejo) ctx.waitUntil(fetch(espejo + '/futbol', {signal: AbortSignal.timeout(60000)}).catch(() => {}))
+  },
 }
 const huella = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join('')
 // Lleva los avisos de los canjes de Twitch desde la pagina de quien juega hasta su capa de OBS. No guarda nada. Con el enlace de la capa solo se puede mirar
