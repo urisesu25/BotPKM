@@ -2,7 +2,7 @@
   "name": "botpkm",
   "private": true,
   "scripts": {
-    "start": "wrangler dev --port 8787",
+    "start": "node arrancar.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
