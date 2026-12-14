@@ -13,3 +13,4 @@ pruebas/
 *.bat
 servidor/publicar.mjs
 *.jpg
+!obs/plantillas/*.png
