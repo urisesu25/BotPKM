@@ -3,7 +3,7 @@ import {CLASES, comoEs, sacarJuegos} from './archivos.js'
 import {AZAR, CON_GEN, QUETZAL, REGIONES, leerCodigo, leerQuetzal, nuevoCodigo, reglasAzar, textoQuetzal} from './opciones.js'
 import {Partidas, dueno} from './partidas.js'
 import {Red, Presentes} from './red.js'
-import {twitch, alDecir, copiaFuera, equipoCapa} from './twitchpanel.js'
+import {twitch, alDecir, copiaFuera, equipoCapa, equipoDe, companerosCapa} from './twitchpanel.js'
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
@@ -37,8 +37,9 @@ function conectar() {
     visto = Date.now()
     if (data === 'pong') return
     const m = JSON.parse(data)
-    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; tam = m.tam || 2; reglasQ = m.quetzal || ''; corte = 0; const otro = (m.juego || '') !== juegoSala; juegoSala = m.juego || ''; if (puesto && !jugando && !jugadores[puesto]) puesto = 0; pintar(); mirarGen(); if (otro && !jugando) sacarJuego() }
+    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; tam = m.tam || 2; reglasQ = m.quetzal || ''; corte = 0; const otro = (m.juego || '') !== juegoSala; juegoSala = m.juego || ''; if (puesto && !jugando && !jugadores[puesto]) puesto = 0; pintar(); mirarGen(); if (otro && !jugando) sacarJuego(); companerosCapa(jugadores, puesto) }
     else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el equipo ' + (m.puesto < 7 ? 'rojo.' : 'azul.')); pintar(); w.send(JSON.stringify({t: 'tiene', tiene: tiene()})); if (jugando) w.send('{"t":"jugando"}') }
+    else if (m.t === 'equipo') equipoDe(m.de, m.s)
     else if (m.t === 'nopuede') decir(m.k === 'tam' ? 'Hay alguien sentado en un hueco que desaparecería. Que se cambie de sitio primero.' : 'No se puede cambiar mientras alguien está jugando.')
     else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
   }
@@ -440,7 +441,7 @@ function orden(t) {                                          // avisos de los gu
   else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
   else if (t === '@poniendoreglas') { poniendo = true; tapa('Poniendo las reglas de la sala…') }
   else if (t === '@listoreglas') { poniendo = false; setTimeout(() => { if (!poniendo) tapa('') }, 500) }
-  else if (t.startsWith('@equipo')) equipoCapa(t.slice(8))
+  else if (t.startsWith('@equipo')) { const s = t.slice(8); equipoCapa(s); if (puesto && ws?.readyState === 1) ws.send(JSON.stringify({t: 'equipo', s})) }      // y a la sala, para las capas de los demas
   else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
   else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())

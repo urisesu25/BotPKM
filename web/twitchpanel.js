@@ -18,10 +18,32 @@ function capa(m) {
   w.onopen = () => { for (const x of porMandar.splice(0)) w.send(x) }
 }
 // El equipo, para la barra de la capa de OBS. Solo si se usa la capa (se ha copiado su enlace o mandado un aviso de prueba) o Twitch esta conectado
+const usaCapaYa = () => { let usa = false; try { usa = !!(localStorage.twitchObs || localStorage.twitchCapa) } catch {} return usa || twitch.conectado }      // twitchCapa: ya se copio el enlace alguna vez
+const listaEquipo = t => t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', vario: vario === '1', mote: mote.join(',')} }) : []
 export function equipoCapa(t) {
-  let usa = false; try { usa = !!(localStorage.twitchObs || localStorage.twitchCapa) } catch {}      // twitchCapa: ya se copio el enlace alguna vez
-  if (!usa && !twitch.conectado) return
-  capa({t: 'equipo', l: t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', vario: vario === '1', mote: mote.join(',')} }) : []})
+  if (usaCapaYa()) capa({t: 'equipo', l: listaEquipo(t)})
+}
+// Los equipos de los demas de la sala, para la capa con &jugador1, &jugador2...
+// Orden: primero los de mi mismo color (rojo/azul) y luego los del otro, cada grupo por numero de sitio
+const otros = {}
+let orden = [], jugadoresYa = {}, puestoYa = 0
+const rojo = n => n < 7
+function ordenar() {
+  return Object.keys(jugadoresYa).map(Number).filter(n => n !== puestoYa && jugadoresYa[n].conectado)
+    .sort((a, b) => (rojo(a) !== rojo(puestoYa)) - (rojo(b) !== rojo(puestoYa)) || a - b)
+}
+export function equipoDe(de, s) {             // llega cada vez que cambia y cada 10 s
+  otros[de] = s
+  const k = orden.indexOf(de)
+  if (k >= 0 && usaCapaYa()) capa({t: 'equipo', jugador: k + 1, l: listaEquipo(s)})
+}
+export function companerosCapa(jugadores, puesto) {   // con cada cambio en la sala: si cambia quien es Jugador 1, 2... se repinta todo
+  jugadoresYa = jugadores || {}; puestoYa = puesto
+  const nuevo = ordenar()
+  if (nuevo.join() === orden.join()) return
+  const cuantos = Math.max(nuevo.length, orden.length)
+  orden = nuevo
+  if (usaCapaYa()) for (let k = 0; k < cuantos; k++) capa({t: 'equipo', jugador: k + 1, l: listaEquipo(otros[orden[k]] || '')})
 }
 export const twitch = new Twitch({leer, guardar, capa, decir: t => decir(t), ver: () => pintar()})
 window.twitch = twitch

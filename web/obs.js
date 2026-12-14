@@ -2,6 +2,7 @@
 const $ = i => document.getElementById(i), [ver, ...extra] = location.hash.slice(1).split('&'), demo = extra.includes('demo'), soloEquipo = extra.includes('equipo')
 if (soloEquipo) document.body.classList.add('equipo')
 const limpio = soloEquipo && extra.includes('limpio')
+const jugador = +(extra.find(x => /^jugador\d$/.test(x)) || 'jugador0').slice(7)      // &jugador1, &jugador2: el equipo de otro de la sala (0: el mio)
 if (limpio) document.body.classList.add('limpio')
 const bola = '<circle cx="24" cy="24" r="20" fill="#fff" stroke="#111" stroke-width="3"/><path d="M4 24a20 20 0 0 1 40 0z" fill="#e8453c" stroke="#111" stroke-width="3"/><circle cx="24" cy="24" r="6" fill="#fff" stroke="#111" stroke-width="3"/>'
 const DIBUJO = {
@@ -79,7 +80,7 @@ function equipo(l) {
 }
 equipo([])
 function llega(m) {
-  if (m.t === 'equipo') { if (Array.isArray(m.l)) equipo(m.l); return }
+  if (m.t === 'equipo') { if ((m.jugador || 0) === jugador && Array.isArray(m.l)) equipo(m.l); return }
   if (soloEquipo) return
  if (m.t === 'condena') condena(m); cola.push(m); if (cola.length > 30) cola.shift(); sigue() }
 let intento = 0

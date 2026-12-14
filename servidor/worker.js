@@ -125,6 +125,10 @@ export class Sala extends DurableObject {
       if (m.k === 'tam' ? Object.keys(this.puestos).some(n => this.puestos[n].ws && (n - 1) % 6 >= m.v) : ya) { ws.send(JSON.stringify({t: 'nopuede', k: m.k})); ws.send(this.texto()); return }
       this.aj[m.k] = m.v; this.ctx.storage.put('ajustes', this.aj)
       for (const n in this.puestos) if (!this.abierto(+n)) delete this.puestos[n]
+    } else if (m.t === 'equipo' && yo) {             // el equipo de cada uno, para las capas de OBS de los demas (Jugador 1, Jugador 2...)
+      const t = JSON.stringify({t: 'equipo', de: yo, s: String(m.s ?? '').slice(0, 800)})
+      for (const n in this.puestos) { const w = +n !== yo && this.puestos[n].ws; if (w) try { w.send(t) } catch {} }
+      return
     } else if (m.t === 'levantarse' && yo) { delete this.puestos[yo]; ws.serializeAttachment({}) }
     else if (m.t === 'sortear' && yo) {              // reparte los sitios al azar entre quienes estan, si nadie ha empezado
       const g = Object.values(this.puestos).filter(p => p.ws)
