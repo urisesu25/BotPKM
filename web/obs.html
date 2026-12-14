@@ -35,6 +35,17 @@
   .vida i { display: block; height: 100%; background: #4be37a; transition: width .5s }
   .vida i.media { background: #f5c542 } .vida i.poca { background: #ff4d5e }
   .hueco:not(.lleno) .nv, .hueco:not(.lleno) .vida, .hueco.huevo .vida { visibility: hidden }
+  /* variante limpia: obs.html#...&equipo&limpio (en OBS, 1100 x 160): solo sprite, nombre y nivel, para los hexágonos de la plantilla */
+  body.limpio #barra { display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; height: 100%; gap: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none }
+  body.limpio #barra::before, body.limpio .vida { display: none }
+  body.limpio .hueco { width: auto; height: 100%; box-sizing: border-box; padding: 6vh 0 9vh; grid-template-rows: 1fr auto auto; gap: 0; align-items: end }
+  body.limpio .bola { width: 100%; height: 100%; border: 0 !important; border-radius: 0; background: none !important; filter: none; overflow: visible }
+  body.limpio .bola img { bottom: 0; width: 64%; height: 100% }
+  body.limpio .hueco.caido .bola::after { font-size: 30vh }
+  body.limpio .nv { font: 800 10vh/1.05 "Segoe UI", system-ui, sans-serif; max-width: 100%; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000, 0 0 1.2vh #000 }
+  body.limpio .nv + .nv2 { display: block }
+  .nv2 { display: none; font: 700 8.5vh/1.05 "Segoe UI", system-ui, sans-serif; color: #ffd75e; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000 }
+  .hueco:not(.lleno) .nv2 { visibility: hidden }
   @keyframes bota { 50% { transform: translateY(-2.4vh) rotate(-14deg) } }
   @keyframes tiembla { 25% { transform: translateX(-.8vh) } 75% { transform: translateX(.8vh) } }
 </style>

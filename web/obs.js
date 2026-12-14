@@ -1,6 +1,8 @@
 // Capa de avisos para OBS: recibe los canjes y los ensena de uno en uno. En un navegador normal, obs.html#...&demo ensena ejemplos
 const $ = i => document.getElementById(i), [ver, ...extra] = location.hash.slice(1).split('&'), demo = extra.includes('demo'), soloEquipo = extra.includes('equipo')
 if (soloEquipo) document.body.classList.add('equipo')
+const limpio = soloEquipo && extra.includes('limpio')
+if (limpio) document.body.classList.add('limpio')
 const bola = '<circle cx="24" cy="24" r="20" fill="#fff" stroke="#111" stroke-width="3"/><path d="M4 24a20 20 0 0 1 40 0z" fill="#e8453c" stroke="#111" stroke-width="3"/><circle cx="24" cy="24" r="6" fill="#fff" stroke="#111" stroke-width="3"/>'
 const DIBUJO = {
   balls: bola,
@@ -55,7 +57,7 @@ function condena(m) {
 const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'
 function equipo(l) {
   const b = $('barra'); if (!b) return
-  if (!b.children.length) for (let i = 0; i < 6; i++) b.insertAdjacentHTML('beforeend', '<div class="hueco"><div class="bola"></div><div class="nv"></div><div class="vida"><i></i></div></div>')
+  if (!b.children.length) for (let i = 0; i < 6; i++) b.insertAdjacentHTML('beforeend', '<div class="hueco"><div class="bola"></div><div class="nv"></div><div class="nv2"></div><div class="vida"><i></i></div></div>')
   ;[...b.children].forEach((h, i) => {
     const p = l[i], img = h.querySelector('img')
     h.className = 'hueco' + (p ? ' lleno' : '') + (p && !p.n ? ' huevo' : '') + (p?.caido || (p && p.max && !p.ps) ? ' caido' : '')
@@ -69,7 +71,8 @@ function equipo(l) {
       im.onerror = () => { if (!huevo && im.src !== quieta) im.src = quieta; else im.remove() }
       h.querySelector('.bola').append(im)
     }
-    h.querySelector('.nv').textContent = huevo ? 'Huevo' : `${p.mote ? p.mote.slice(0, 12) + ' ' : ''}Nv${p.nv}`
+    if (limpio) { h.querySelector('.nv').textContent = huevo ? 'Huevo' : (p.mote || '').slice(0, 12); h.querySelector('.nv2').textContent = huevo ? '' : `Nv. ${p.nv}` }
+    else h.querySelector('.nv').textContent = huevo ? 'Huevo' : `${p.mote ? p.mote.slice(0, 12) + ' ' : ''}Nv${p.nv}`
     const f = p.max ? p.ps / p.max : 0, v = h.querySelector('.vida i')
     v.style.width = Math.round(f * 100) + '%'; v.className = f <= .2 ? 'poca' : f <= .5 ? 'media' : ''
   })
