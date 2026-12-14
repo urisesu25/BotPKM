@@ -46,6 +46,8 @@ Probado en un canal real con Quetzal y Rojo Fuego.
 
 ## Directo ya montado en OBS
 
+En `obs/plantillas/` hay plantillas libres de Gyarados (rojo, negro, dorado y azul), y dos para jugar con amigos (con el equipo de cada uno debajo de su pantalla). Cómo montarlas: `obs/plantillas/LEEME.md`.
+
 En `obs/Directo Pokemon.json` hay una escena lista para emitir: el juego en un marco azul, dos huecos para las pantallas de los compañeros del equipo rojo (transmisiones de Discord), la barra con tu equipo Pokémon, los avisos de los canjes y el sonido del juego. El fondo y los marcos están en `web/directo/` y la barra del equipo es `obs.html#código&equipo`: se pone sola con el equipo de la partida.
 
 1. En OBS: menú **Colección de escenas → Importar**, elige `Directo Pokemon.json` y después, en el mismo menú, la colección «Directo Pokémon».
