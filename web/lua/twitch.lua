@@ -66,6 +66,12 @@ local dichoEquipo, cuandoEquipo, vueltaEquipo = nil, 0, 0
 local function mandarEquipo()
   vueltaEquipo = vueltaEquipo + 1
   if vueltaEquipo % 30 ~= 0 or not GameID or not g() or not D.TAM then return end
+  -- En los combates en equipo (parejas.lua) el juego lleva mezclados mis Pokemon y los del companero:
+  -- mientras dure, la capa sigue con mi equipo de antes del combate
+  if Duo and Duo.activo then
+    if dichoEquipo and vueltaEquipo - cuandoEquipo >= 600 then cuandoEquipo = vueltaEquipo _log("@equipo " .. dichoEquipo) end
+    return
+  end
   local t = {}
   for i = 0, math.min(emu:read8(g().gPartyCount), 6) - 1 do
     local d = g().gParty + i * D.TAM
