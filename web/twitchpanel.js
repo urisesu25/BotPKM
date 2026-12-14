@@ -18,7 +18,11 @@ function capa(m) {
   w.onopen = () => { for (const x of porMandar.splice(0)) w.send(x) }
 }
 // El equipo, para la barra de la capa de OBS. Solo si se usa la capa (se ha copiado su enlace o mandado un aviso de prueba) o Twitch esta conectado
-const usaCapaYa = () => { let usa = false; try { usa = !!(localStorage.twitchObs || localStorage.twitchCapa) } catch {} return usa || twitch.conectado }      // twitchCapa: ya se copio el enlace alguna vez
+// Con varias pestanas del mismo navegador (misma llave de la capa), solo la primera manda los equipos a la capa;
+// si se cierra, la siguiente toma el relevo. Asi no se pisan los equipos al probar con pestanas
+let duena = !navigator.locks
+navigator.locks?.request('capa-obs-equipos', () => { duena = true; orden = []; companerosCapa(jugadoresYa, puestoYa); return new Promise(() => {}) })
+const usaCapaYa = () => { if (!duena) return false; let usa = false; try { usa = !!(localStorage.twitchObs || localStorage.twitchCapa) } catch {} return usa || twitch.conectado }      // twitchCapa: ya se copio el enlace alguna vez
 const listaEquipo = t => t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', vario: vario === '1', mote: mote.join(',')} }) : []
 export function equipoCapa(t) {
   if (usaCapaYa()) capa({t: 'equipo', l: listaEquipo(t)})
