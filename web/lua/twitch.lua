@@ -59,8 +59,13 @@ local function nacional(d)
   if quetzal() then e = emu:read16(d + 0x28) return emu:read16(0x8000000 + 0x555F08 + 2 * e), false end
   local p, o = emu:read32(d), emu:read32(d + 4)
   for j, v in ipairs(MPSubOrder[p % 24]) do if v == 1 then e = (emu:read32(d + 32 + (j - 1) * 12) ~ p ~ o) & 0xFFFF end end
+  local brilla = ((o >> 16) ~ (o & 0xFFFF) ~ (p >> 16) ~ (p & 0xFFFF)) < 8
+  if MPPareja then                          -- pokeemerald-expansion (Murcia): especie de 11 bits; su numero de la Pokedex nacional va en su ficha (gSpeciesInfo, 264 bytes, en +60)
+    e = e and e & 0x7FF
+    return e and e > 0 and emu:read16(MPPareja.especies + e * 264 + 60) or 0, brilla or emu:read16(d + 0x1E) & 0x4000 ~= 0
+  end
   local t = GameID == "BPR1" and 0xA9E40A or 0x24D7B4
-  return e and e > 0 and emu:read16(0x8000000 + t + 2 * e) or 0, ((o >> 16) ~ (o & 0xFFFF) ~ (p >> 16) ~ (p & 0xFFFF)) < 8
+  return e and e > 0 and emu:read16(0x8000000 + t + 2 * e) or 0, brilla
 end
 local dichoEquipo, cuandoEquipo, vueltaEquipo = nil, 0, 0
 local function mandarEquipo()

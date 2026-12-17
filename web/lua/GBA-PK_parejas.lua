@@ -3863,6 +3863,32 @@ MPCompat.Profiles = {
 				Pokemon_Summary = 0x807422C,
 			},
 		},
+		pareja = {
+			param = 0x200008C,
+			entr = 0x8A1BBAC,
+			indices = 0x20000E8,
+			cuantos = 0x2000024,
+			posiciones = 0x2000064,
+			com = 0x20208CC,
+			ctl = 0x3002B1C,
+			ctlfin = 0x3002B0C,
+			tipoctl = 0x3000920,
+			ptr = 0x20208D8,
+			IA = 0x8B639C8,
+			rng = 0x3002210,
+			rnd = 0x821A250,
+			vblank = 0x819F230,
+			vblankfin = 0x819FBF0,
+			instr = 0x2020D98,
+			atacante = 0x200186D,
+			menuEquipo = 0x2021FC4,
+			objetivo = 0x8069071,
+			cursor = 0x300382C,
+			calcular = 0x82829E4,
+			expTablas = 0x8B62908,
+			especies = 0x8A4AF54,
+			finCodigo = 0x2A0000,
+		},
 	},
 	--<MURCIA
 	["1281DCEB"] = {name = "Pokemon Exceeded 11.5", base = "BPEE", size = 33554432,
@@ -5344,6 +5370,7 @@ function MPCompat.ApplyProfile(gid)
 	MPSpecialMap = {}
 	MPNoBattle = false
 	MPSpriteSize = 0x44
+	MPPareja = nil
 	MPPatchMap = nil
 	MPBufPtr = nil
 	MPCtrlEnd = 0x37
@@ -5388,6 +5415,7 @@ function MPCompat.ApplyProfile(gid)
 	if p.colores then MPCompat.OtrosColores = true end
 	MPCompat.Skins = p.skins
 	MPSpriteSize = p.sprite or 0x44          --size of struct Sprite: 0x48 in pokeemerald-expansion (it has one more pointer)
+	MPPareja = p.pareja      --(parejas.lua) direcciones para los combates en equipo de un hack hecho con pokeemerald-expansion
 	MPCompat.PosEnPartida = p.posicion
 	MPPatchMap = p.patches
 	--a hack with addresses / a layout / patches of its own has a battle engine of its own: the CRC of the ROM names it
