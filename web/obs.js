@@ -58,10 +58,12 @@ function condena(m) {
 const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'
 function equipo(l) {
   const b = $('barra'); if (!b) return
-  if (!b.children.length) for (let i = 0; i < 6; i++) b.insertAdjacentHTML('beforeend', '<div class="hueco"><div class="bola"></div><div class="nv"></div><div class="nv2"></div><div class="vida"><i></i></div></div>')
+  if (!b.children.length) for (let i = 0; i < 6; i++) b.insertAdjacentHTML('beforeend', '<div class="hueco"><div class="bola"></div><div class="nv"></div><div class="nv2"></div><div class="vida"><i></i></div><b class="estado"></b></div>')
   ;[...b.children].forEach((h, i) => {
     const p = l[i], img = h.querySelector('img')
     h.className = 'hueco' + (p ? ' lleno' : '') + (p && !p.n ? ' huevo' : '') + (p?.caido || (p && p.max && !p.ps) ? ' caido' : '')
+    const es = h.querySelector('.estado'), e = p && p.ps > 0 && !p.caido && p.estado || ''         // PAR, DOR, ENV, QUE, CON
+    es.textContent = e; es.className = 'estado ' + e
     if (!p) { img?.remove(); return }
     const huevo = !p.n, clave = huevo ? 'huevo' : p.n + (p.vario ? 's' : '')
     if (h.dataset.clave !== clave) {
@@ -86,9 +88,16 @@ function llega(m) {
 let intento = 0
 function conectar() {
   const w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/avisos?ver=${ver}`)
-  const p = setInterval(() => { if (w.readyState === 1) w.send('ping') }, 30000)
-  w.onopen = () => { intento = 0 }
-  w.onmessage = ({data}) => { if (data === 'pong') return; try { llega(JSON.parse(data)) } catch {} }
+  // Un toque cada 30 s. Si en 75 s no contesta nadie, la conexión se ha muerto sin avisar (pasa tras un corte o un rato
+  // largo): se cierra y se abre otra. Si no, la capa se quedaba para siempre con lo último que le llegó
+  let oido = Date.now()
+  const p = setInterval(() => {
+    if (w.readyState !== 1) return
+    if (Date.now() - oido > 75000) { clearInterval(p); w.onclose = null; try { w.close() } catch {} conectar(); return }   // sin esperar a su cierre, que puede tardar
+    w.send('ping')
+  }, 30000)
+  w.onopen = () => { intento = 0; oido = Date.now() }
+  w.onmessage = ({data}) => { oido = Date.now(); if (data === 'pong') return; try { llega(JSON.parse(data)) } catch {} }
   w.onclose = () => { clearInterval(p); setTimeout(conectar, Math.min(30, 2 ** intento++) * 1000) }
 }
 if (/^[0-9a-f]{32}$/.test(ver)) conectar()

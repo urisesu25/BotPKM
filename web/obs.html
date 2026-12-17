@@ -46,6 +46,11 @@
   body.limpio .nv + .nv2 { display: block }
   .nv2 { display: none; font: 700 8.5vh/1.05 "Segoe UI", system-ui, sans-serif; color: #ffd75e; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000 }
   .hueco:not(.lleno) .nv2 { visibility: hidden }
+  /* el estado (paralizado, dormido...), como en el juego: una etiqueta de color arriba a la derecha del Pokémon */
+  .estado { position: absolute; top: 2%; right: 4%; padding: .4vh 1.2vh; border-radius: 1.2vh; font: 900 5vh/1 "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 0 .4vh #000; border: .4vh solid rgba(0, 0, 0, .55); box-shadow: 0 0 .8vh rgba(0, 0, 0, .6) }
+  .estado:empty { display: none }
+  body.limpio .estado { top: 8vh; right: 14%; font-size: 10vh; padding: .6vh 1.6vh; border-radius: 2vh; border-width: .7vh }
+  .estado.PAR { background: #d9b40f } .estado.DOR { background: #7f7f6a } .estado.ENV { background: #9a3fa0 } .estado.QUE { background: #e5671f } .estado.CON { background: #3fa8c9 }
   /* con &vida (obs.html#...&equipo&limpio&vida): la barra de vida, fina, debajo del nivel */
   body.limpio.convida .hueco { padding-bottom: 4vh; grid-template-rows: 1fr auto auto auto }
   body.limpio.convida .vida { display: block; width: 62%; height: 6vh; margin-top: 1.5vh; border-width: .6vh }

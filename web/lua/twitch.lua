@@ -67,6 +67,12 @@ local function nacional(d)
   local t = GameID == "BPR1" and 0xA9E40A or 0x24D7B4
   return e and e > 0 and emu:read16(0x8000000 + t + 2 * e) or 0, brilla
 end
+-- El estado para la capa (en el sitio de "caido"): PAR, DOR, ENV, QUE o CON, o 0. En los juegos de 100 bytes va en +0x50
+local function estado(d)
+  if quetzal() or ps(d) == 0 then return 0 end
+  local e = emu:read32(d + 0x50)
+  return e & 7 ~= 0 and "DOR" or e & 0x88 ~= 0 and "ENV" or e & 0x10 ~= 0 and "QUE" or e & 0x20 ~= 0 and "CON" or e & 0x40 ~= 0 and "PAR" or 0
+end
 local dichoEquipo, cuandoEquipo, vueltaEquipo = nil, 0, 0
 local function mandarEquipo()
   vueltaEquipo = vueltaEquipo + 1
@@ -83,7 +89,7 @@ local function mandarEquipo()
     if huevo(d) then t[#t + 1] = "0,0,0,0,0,0,Huevo"
     elseif tope(d) > 0 then
       local n, v = nacional(d)
-      t[#t + 1] = string.format("%d,%d,%d,%d,%d,%d,%s", n, nivel(d), ps(d), tope(d), caido(d) and 1 or 0, v and 1 or 0, (mote(d):gsub("[,;]", "")))
+      t[#t + 1] = string.format("%d,%d,%d,%d,%s,%d,%s", n, nivel(d), ps(d), tope(d), caido(d) and 1 or estado(d), v and 1 or 0, (mote(d):gsub("[,;]", "")))
     end
   end
   local s = table.concat(t, ";")

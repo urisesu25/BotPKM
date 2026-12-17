@@ -23,7 +23,7 @@ function capa(m) {
 let duena = !navigator.locks
 navigator.locks?.request('capa-obs-equipos', () => { duena = true; orden = []; companerosCapa(jugadoresYa, puestoYa); return new Promise(() => {}) })
 const usaCapaYa = () => { if (!duena) return false; let usa = false; try { usa = !!(localStorage.twitchObs || localStorage.twitchCapa) } catch {} return usa || twitch.conectado }      // twitchCapa: ya se copio el enlace alguna vez
-const listaEquipo = t => t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', vario: vario === '1', mote: mote.join(',')} }) : []
+const listaEquipo = t => t ? t.split(';').map(x => { const [n, nv, ps, max, caido, vario, ...mote] = x.split(','); return {n: +n, nv: +nv, ps: +ps, max: +max, caido: caido === '1', estado: /^[A-Z]{3}$/.test(caido) ? caido : '', vario: vario === '1', mote: mote.join(',')} }) : []
 export function equipoCapa(t) {
   if (usaCapaYa()) capa({t: 'equipo', l: listaEquipo(t)})
 }
