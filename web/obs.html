@@ -46,6 +46,10 @@
   body.limpio .nv + .nv2 { display: block }
   .nv2 { display: none; font: 700 8.5vh/1.05 "Segoe UI", system-ui, sans-serif; color: #ffd75e; text-shadow: 0 0 .6vh #000, 0 0 .6vh #000 }
   .hueco:not(.lleno) .nv2 { visibility: hidden }
+  /* con &vida (obs.html#...&equipo&limpio&vida): la barra de vida, fina, debajo del nivel */
+  body.limpio.convida .hueco { padding-bottom: 4vh; grid-template-rows: 1fr auto auto auto }
+  body.limpio.convida .vida { display: block; width: 62%; height: 6vh; margin-top: 1.5vh; border-width: .6vh }
+  body.convida .vida i:not([style="width: 0%;"]) { min-width: 6% }
   @keyframes bota { 50% { transform: translateY(-2.4vh) rotate(-14deg) } }
   @keyframes tiembla { 25% { transform: translateX(-.8vh) } 75% { transform: translateX(.8vh) } }
 </style>
@@ -55,6 +59,7 @@
 <div id="condenas"></div>
 <div id="equipo"><div id="barra"></div></div>
 <div id="falta" hidden>Enlace incompleto: vuelve a copiarlo desde «Canjes de Twitch».</div>
+<script>if (/(^|&)vida(&|$)/.test(location.hash.slice(1))) document.body.classList.add('convida')</script>
 <script src="obs.js"></script>
 </body>
 </html>
