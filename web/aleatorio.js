@@ -23,6 +23,7 @@ export function cual(rom) {
   const c = String.fromCharCode(...rom.subarray(0xAC, 0xB0))
   if (c === 'BPEE') return rom.length > 0x1000000 ? 'QUETZAL' : null       // el Esmeralda normal lleva el mismo codigo, pero ocupa la mitad
   if (c === 'BPRS') return 'ROJOFUEGO'
+  if (c === 'PKMU') return 'MURCIA'                                    // Pokémon Murcia (pokeemerald-expansion)
   const v = new DataView(rom.buffer, rom.byteOffset, rom.byteLength)
   if (c === 'BPRE' && rom.length > 0xA10000 && cabecera(v, JUEGOS.LGPIKA.salvajes)) return 'LGPIKA'
   return null

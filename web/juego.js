@@ -22,7 +22,7 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 
 // ------------------------------------------------------------------ sala
 for (const [k, n0] of [['rojo', 0], ['azul', 6]]) for (let i = 1; i <= 6; i++) { const b = document.createElement('button'); b.dataset.p = n0 + i; document.querySelector('.equipo.' + k).append(b) }
-const JUEGOS = {LGPIKA: 'LGPika', ROJOFUEGO: 'Rojo Fuego', QUETZAL: 'Quetzal'}
+const JUEGOS = {LGPIKA: 'LGPika', ROJOFUEGO: 'Rojo Fuego', QUETZAL: 'Quetzal', MURCIA: 'Pokémon Murcia'}
 let op = leerCodigo(''), genSala = 0, tam = 2, juegoSala = '', reglasQ = ''       // lo ultimo, elegido en la sala para todos
 const gen = () => genSala || op.gen || 9                      // Quetzal: hasta que generacion
 let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []

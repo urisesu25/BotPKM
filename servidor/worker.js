@@ -51,7 +51,7 @@ export class Avisos extends DurableObject {
 }
 // Lo que se elige en la sala, igual para todos.  tam: huecos por equipo.  juego: con cual se juega.  gen: Quetzal, hasta que generacion (0: lo que diga
 // el codigo).  quetzal: sus reglas (una cifra por regla)
-const VALE = {tam: v => [2, 3, 4, 6].includes(v), juego: v => ['', 'LGPIKA', 'ROJOFUEGO', 'QUETZAL'].includes(v), gen: v => Number.isInteger(v) && v >= 1 && v <= 9, quetzal: v => typeof v === 'string' && /^([0-3][0-9a-z]{75})?$/.test(v)}
+const VALE = {tam: v => [2, 3, 4, 6].includes(v), juego: v => ['', 'LGPIKA', 'ROJOFUEGO', 'QUETZAL', 'MURCIA'].includes(v), gen: v => Number.isInteger(v) && v >= 1 && v <= 9, quetzal: v => typeof v === 'string' && /^([0-3][0-9a-z]{75})?$/.test(v)}
 const SITIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]       // 1 a 6, equipo rojo; 7 a 12, equipo azul. Se usan los primeros de cada uno
 const TIENE = v => /^[012]{3}$/.test(v) ? v : ''                // que juegos tiene cada uno en su navegador (ver web/archivos.js)
 const limpio = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16)

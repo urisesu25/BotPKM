@@ -4,7 +4,7 @@ const JSONR = d => new Response(JSON.stringify(d), {headers: {'content-type': 'a
 const bytes = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16))
 export const COMANDO = {
   name: 'sala', description: 'Crea una sala para jugar a Pokémon en equipo', options: [
-    {type: 3, name: 'juego', description: 'El juego que vais a usar (cada uno con el suyo, de su ordenador)', required: true, choices: ['LGPika', 'Rojo Fuego', 'Quetzal'].map(x => ({name: x, value: x}))},
+    {type: 3, name: 'juego', description: 'El juego que vais a usar (cada uno con el suyo, de su ordenador)', required: true, choices: ['LGPika', 'Rojo Fuego', 'Quetzal', 'Pokémon Murcia'].map(x => ({name: x, value: x}))},
     {type: 3, name: 'equipos', description: 'Cómo se hacen los equipos', choices: [{name: 'Cada uno elige sitio', value: 'elegir'}, {name: 'Por sorteo', value: 'sorteo'}]},
     {type: 4, name: 'huecos', description: 'Huecos en cada equipo (si no, 2)', choices: [2, 3, 4, 6].map(x => ({name: String(x), value: x}))},
     {type: 5, name: 'nuzlocke', description: 'El Pokémon que cae no vuelve, y solo una captura por zona'},
@@ -57,7 +57,7 @@ export async function discord(q, env, origen) {
   const azar = !quetzal && {A: 'A', D: 'D'}[o.aleatorio] || ''
   const codigo = nuevoCodigo(azar, x => o[x.bot] ?? x.si, o.nuzlocke && !quetzal, o.equipos === 'sorteo', azar || quetzal ? o.generacion || 0 : 0)
   const tam = o.huecos || 2, qz = quetzal ? textoQuetzal(0, i => i === 18 && o.nuzlocke || o.aleatorio && [0, 1, 3, 4].includes(i) ? 1 : undefined) : ''
-  try { await env.SALAS.get(env.SALAS.idFromName(codigo)).prepara({tam, juego: {LGPika: 'LGPIKA', 'Rojo Fuego': 'ROJOFUEGO', Quetzal: 'QUETZAL'}[o.juego] || '', quetzal: qz}) } catch (e) { console.error(e) }
+  try { await env.SALAS.get(env.SALAS.idFromName(codigo)).prepara({tam, juego: {LGPika: 'LGPIKA', 'Rojo Fuego': 'ROJOFUEGO', Quetzal: 'QUETZAL', 'Pokémon Murcia': 'MURCIA'}[o.juego] || '', quetzal: qz}) } catch (e) { console.error(e) }
   const reglas = [`Equipos rojo y azul, con ${tam} huecos cada uno. ` + (o.equipos === 'sorteo' ? 'Van por sorteo: apuntaos todos y pulsad «Sortear equipos».' : 'Cada uno elige su sitio.')]
   if (quetzal) reglas.push(...cambiosQuetzal(qz), ...(o.generacion && o.aleatorio ? ['Al azar, solo salen Pokémon hasta la ' + o.generacion + '.ª generación.'] : []), 'En la página podéis cambiar la región y todas las demás reglas antes de jugar.')
   else {
