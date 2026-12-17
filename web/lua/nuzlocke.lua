@@ -1,9 +1,10 @@
--- Reglas Nuzlocke (LGPika y Rojo Fuego; Quetzal trae las suyas):
+-- Reglas Nuzlocke (LGPika, Rojo Fuego y Pokemon Murcia; Quetzal trae las suyas):
 --  * el Pokemon que se debilita ya no vuelve a luchar      * solo vale uno atrapado por zona
 --  * mientras la zona esta por estrenar no sale nadie de la familia (evoluciones) de los que ya se han tenido
 -- La lista la guarda la pagina (linea "@nuz ..."), y se reconoce cada Pokemon por su numero de personalidad.
 local D, g, a = Duo, gAddress[GameID], MPBattleAddress[GameID]
-if GameID ~= "BPR1" and GameID ~= "BPRS" then return end
+local MU = GameID == "BPEE" and not QUETZAL and MPPareja          -- Pokemon Murcia (pokeemerald-expansion): sus tablas son otras
+if GameID ~= "BPR1" and GameID ~= "BPRS" and not MU then return end
 Nuz = {caidos = {}, zonas = {}, fam = {}, id = nil, n = 0, z = 0}
 local N = Nuz
 local function avisar(t) _log("@aviso " .. t) end
@@ -41,15 +42,30 @@ end
 local function cuantos() return math.min(emu:read8(g.gPartyCount), 6) end
 
 -- Familias. N.fam: la primera especie de cada familia que ya se ha tenido
-local T = GameID == "BPR1" and {wild = 0x736860, evo = 0xAA19D0, n = 978, dex = 0xA9E40A} or {wild = 0x3C53A8, evo = 0x254F1C, n = 412, dex = 0x24D7B4}
+local T = MU and {n = 1585} or GameID == "BPR1" and {wild = 0x736860, evo = 0xAA19D0, n = 978, dex = 0xA9E40A} or {wild = 0x3C53A8, evo = 0x254F1C, n = 412, dex = 0x24D7B4}
 local ROM, padre = 0x8000000, {}
+local function ficha(s) return MU.especies + 264 * s end            -- (Murcia) gSpeciesInfo: n.º de la Pokedex en +60, evoluciones en +160
 for s = 1, T.n - 1 do
-  for k = 0, 4 do
-    local o = ROM + T.evo + 40 * s + 8 * k
-    local m, h = emu:read16(o), emu:read16(o + 4)
-    if m > 0 and m < 31 and h > 0 and h < T.n and h ~= s and not padre[h] then padre[h] = s end
+  if MU then
+    local p = emu:read32(ficha(s) + 160)
+    if p >= ROM and p < ROM + 0x2000000 then
+      for k = 0, 15 do
+        local o = p + 12 * k
+        local m, h = emu:read16(o), emu:read16(o + 4)
+        if m == 0xFFFF then break end
+        if m > 0 and h > 0 and h < T.n and h ~= s and not padre[h] then padre[h] = s end
+      end
+    end
+  else
+    for k = 0, 4 do
+      local o = ROM + T.evo + 40 * s + 8 * k
+      local m, h = emu:read16(o), emu:read16(o + 4)
+      if m > 0 and m < 31 and h > 0 and h < T.n and h ~= s and not padre[h] then padre[h] = s end
+    end
   end
 end
+local nacional = {}                                                 -- (Murcia) especie -> n.º de la Pokedex, para mirar las atrapadas
+if MU then for s = 1, T.n - 1 do local d = emu:read16(ficha(s) + 60) if d > 0 and d <= 1032 then nacional[s] = d end end end
 local function familia(s)
   for _ = 1, 4 do if not padre[s] then break end s = padre[s] end
   return s
@@ -57,7 +73,7 @@ end
 N.familia = familia
 local function especie(d)
   local p, o = emu:read32(d), emu:read32(d + 4)
-  for j, v in ipairs(MPSubOrder[p % 24]) do if v == 1 then return (emu:read32(d + 32 + (j - 1) * 12) ~ p ~ o) & 0xFFFF end end
+  for j, v in ipairs(MPSubOrder[p % 24]) do if v == 1 then return (emu:read32(d + 32 + (j - 1) * 12) ~ p ~ o) & (MU and 0x7FF or 0xFFFF) end end
 end
 local function apuntarFamilias()             -- las del equipo y las que la Pokedex da por atrapadas
   local hay = false
@@ -66,10 +82,15 @@ local function apuntarFamilias()             -- las del equipo y las que la Poke
     local d = g.gParty + i * 100
     if not N.caidos[emu:read32(d)] then una(especie(d)) end        -- (los que no valen, como los de Twitch, no cuentan)
   end
-  local b = emu:read32(g.gSaveBlock2Ptr) + 0x28
-  for s = 1, T.n - 1 do
-    local d = emu:read16(ROM + T.dex + 2 * s)
-    if d > 0 and d < 387 and emu:read8(b + (d - 1) // 8) >> (d - 1) % 8 & 1 ~= 0 then una(s) end
+  if MU then                                                         -- la Pokedex de atrapados va en SaveBlock1 (dexCaught, +13849)
+    local b = emu:read32(g.gSaveBlock1Ptr) + 13849
+    for s, d in pairs(nacional) do if emu:read8(b + (d - 1) // 8) >> (d - 1) % 8 & 1 ~= 0 then una(s) end end
+  else
+    local b = emu:read32(g.gSaveBlock2Ptr) + 0x28
+    for s = 1, T.n - 1 do
+      local d = emu:read16(ROM + T.dex + 2 * s)
+      if d > 0 and d < 387 and emu:read8(b + (d - 1) // 8) >> (d - 1) % 8 & 1 ~= 0 then una(s) end
+    end
   end
   if hay then guardar() end
 end
@@ -88,6 +109,35 @@ local function salvajes()                     -- en una zona por estrenar, los r
   puesto = ahora
   dejarComoEstaban()
   if N.zonas[z] then return end
+  local function lista(l, n)                                         -- cambia en la ROM los de una lista de salvajes
+    local buenos = {}
+    for i = 0, n - 1 do local e = emu:read16(l + 4 * i + 2) if not N.fam[familia(e)] then buenos[#buenos + 1] = e end end
+    if #buenos == 0 then return end
+    local q = 0
+    for i = 0, n - 1 do
+      local d = l + 4 * i + 2
+      local e = emu:read16(d)
+      if N.fam[familia(e)] and not cambiadas[d - ROM] then
+        cambiadas[d - ROM] = e
+        emu.memory.cart0:write16(d - ROM, buenos[q % #buenos + 1])
+        q = q + 1
+      end
+    end
+  end
+  if MU then                                                         -- gWildMonHeaders: 84 bytes; 4 horas del dia x 5 listas
+    local o = MU.salvajes
+    while o and emu:read8(o) ~= 255 do
+      if emu:read8(o) == mg and emu:read8(o + 1) == mn then
+        for t = 0, 3 do for k, n in ipairs({12, 5, 5, 10, 3}) do
+          local info = emu:read32(o + 4 + 20 * t + 4 * (k - 1))
+          local l = info ~= 0 and emu:read32(info + 4) or 0
+          if l ~= 0 then lista(l, n) end
+        end end
+      end
+      o = o + 84
+    end
+    return
+  end
   local o = ROM + T.wild
   while emu:read8(o) ~= 255 do
     if emu:read8(o) == mg and emu:read8(o + 1) == mn then
@@ -128,10 +178,10 @@ local function paso()
     antes[i] = {p, ps, tope}
   end
   if emu:read32(g.gMainCallback) & ~1 == g.BattleMainCB2 & ~1 then
-    if not enLucha then enLucha, zona, conPareja = true, emu:read8(g.gMapHeader + 0x14), D.activo end
-    resultado, rival = emu:read8(a.outcome), emu:read32(g.gEnemyParty)
-    if resultado == 7 then N.raza = especie(g.gEnemyParty) end
-    N.mote = resultado == 7 and mote(g.gEnemyParty) or N.mote
+    if not enLucha then enLucha, zona, conPareja, rival = true, emu:read8(g.gMapHeader + 0x14), D.activo, 0 end
+    resultado = emu:read8(a.outcome)
+    local p = emu:read32(g.gEnemyParty)             -- el ultimo que se ha visto: al atrapar, Murcia lo borra antes de acabar el combate
+    if p ~= 0 then rival, N.raza, N.mote = p, especie(g.gEnemyParty), mote(g.gEnemyParty) end
   end
   if IsInMenu() == 0 and not D.activo and not enLucha and N.id == emu:read32(emu:read32(g.gSaveBlock2Ptr) + 10) then salvajes() end
   if IsInMenu() ~= 0 or D.activo or D.fase() ~= "nil" or emu:read8(g.gLockControls) ~= 0 then mapa = 0 return end

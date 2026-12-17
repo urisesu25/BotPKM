@@ -1,4 +1,4 @@
-import {aleatorio, cual} from './aleatorio.js'
+import {aleatorio, cual, NO_MURCIA} from './aleatorio.js'
 import {CLASES, comoEs, sacarJuegos} from './archivos.js'
 import {AZAR, CON_GEN, QUETZAL, REGIONES, leerCodigo, leerQuetzal, nuevoCodigo, reglasAzar, textoQuetzal} from './opciones.js'
 import {Partidas, dueno} from './partidas.js'
@@ -171,6 +171,7 @@ function verOpciones() {
   const l = []
   if (op.azar) l.push('Aleatorio: los Pokémon salvajes y de entrenadores están cambiados, ' + (op.distinto ? 'y cada jugador tiene los suyos. En los combates en equipo salen los de quien empieza el combate.' : 'igual para todos los de la sala.'))
   if (op.azar) l.push(...reglasAzar(op))
+  if (op.azar && tipo === 'MURCIA') { const no = AZAR.filter(x => op[x.id] && NO_MURCIA.includes(x.id)).map(x => x.nombre.toLowerCase()); if (no.length) l.push('En Pokémon Murcia esto no cambia: ' + no.join('; ') + '.') }
   if (op.nuz) l.push('Nuzlocke: el Pokémon que cae no vuelve a luchar, y solo cuenta una captura por zona.')
   if (op.sorteo) l.push('Equipos por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
@@ -246,7 +247,7 @@ function pintarMios() {
 const codigo0 = () => ($('codigo').value || codigo).trim().toUpperCase()
 async function ponerJuego(datos, titulo) {
   rom = datos; sello = hex(await crypto.subtle.digest('SHA-256', datos))
-  tipo = cual(datos); $('juego').textContent = 'Listo: ' + (JUEGOS[tipo] || titulo); $('juego').title = titulo; pintarGen()
+  tipo = cual(datos); $('juego').textContent = 'Listo: ' + (JUEGOS[tipo] || titulo); $('juego').title = titulo; pintarGen(); verOpciones()
   await mirarPartida()
   listo()
 }
@@ -350,8 +351,8 @@ function prepararGuarda(juego) {
     const p = pedida; pedida = null
     if (d.sav) apuntar(d.sav, p.eso).then(() => p.si(d.sav)); else p.si(null)
   }
-  const copia = juego.slice()
-  ayudante.postMessage({rom: copia, tipo}, [copia.buffer])
+  const copia = juego.slice(), f = tipo === 'MURCIA' && pregunta('MPPareja and MPPareja.guardarMapa and (MPPareja.guardarMapa .. "," .. MPPareja.guardarTodo)')
+  ayudante.postMessage({rom: copia, tipo, funciones: f && f !== 'nil' ? f.split(',').map(Number) : null}, [copia.buffer])         // Murcia: las dice su ficha
 }
 let dicho = ''
 const pregunta = s => { dicho = ''; lua('_log("@dice "..tostring(' + s + '))'); return dicho }
@@ -391,6 +392,13 @@ $('bajar').onclick = async () => {
 // ------------------------------------------------------------------ emulador
 export const lua = s => M.ccall('web_lua', 'number', ['string'], [s])
 const pon = b => { const p = M._malloc(b.length); M.HEAPU8.set(b, p); return p }
+function crc32(d) {                                         // la del juego sin cambiar: con ella se reconoce el Pokemon Murcia aunque sea aleatorio
+  const t = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[n] = c }
+  let c = -1
+  for (let i = 0; i < d.length; i++) c = t[(c ^ d[i]) & 255] ^ c >>> 8
+  return ((c ^ -1) >>> 0).toString(16).toUpperCase().padStart(8, '0')
+}
 function huellas(d) {                                        // una marca por cada KB, para comparar juegos aleatorios distintos
   const n = Math.ceil(d.length / 1024), r = new Uint32Array(n)
   for (let b = 0; b < n; b++) { let h = 2166136261; const f = Math.min(d.length, (b + 1) * 1024); for (let i = b * 1024; i < f; i++) h = Math.imul(h ^ d[i], 16777619); r[b] = h }
@@ -410,7 +418,7 @@ $('jugar').onclick = async () => {
   try {
     M = await Nucleo({alLog: t => { if (t[0] === '@') { orden(t); return } registro.push(t); if (registro.length > 400) registro.shift(); console.log(t) }, alEnviar: (para, d) => red.enviar(para, d)})
     await Promise.all(LUAS.map(async f => { const r = await fetch('lua/' + f + '.lua'); if (!r.ok) throw Error(f); M.FS.writeFile(f + '.lua', new Uint8Array(await r.arrayBuffer())) }))
-    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave, op) : rom
+    const reglas = tipo === 'LGPIKA' || tipo === 'ROJOFUEGO' || tipo === 'MURCIA', clave = op.distinto && reglas ? await miAzar() : codigo, juego = op.azar && reglas ? aleatorio(rom, clave, op) : rom
     const mia = await partidas.datos() || {}
     sav = mia.sav
     if (op.nuz && reglas) { if (mia.nuz) M.FS.writeFile('nuzlocke.txt', nuzAhora = mia.nuz); $('nuz').hidden = false }
@@ -418,7 +426,7 @@ $('jugar').onclick = async () => {
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
-    lua(`GENERACION=${genUsada = gen()} REGLASQ="${reglasQ || textoQuetzal(0, () => undefined)}" NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    lua(`${juego !== rom && tipo === 'MURCIA' ? `CRC_ORIGINAL="${crc32(rom)}" ` : ''}GENERACION=${genUsada = gen()} REGLASQ="${reglasQ || textoQuetzal(0, () => undefined)}" NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
     prepararGuarda(juego)
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }

@@ -3839,6 +3839,7 @@ MPCompat.Profiles = {
 				exp = 0x8B62908,
 				initbattle = 0x809DAB0,
 				moves = 0x8A3BF28,
+				opp = 0x200008E,
 				outcome = 0x2020924,
 				trainers = 0x8A10E00,
 			},
@@ -3887,6 +3888,11 @@ MPCompat.Profiles = {
 			calcular = 0x82829E4,
 			expTablas = 0x8B62908,
 			especies = 0x8A4AF54,
+			dueno = 0x80770C0,
+			salvajes = 0x8E20F94,
+			guardarMapa = 0x8168911,
+			guardarTodo = 0x8227639,
+			claseReto = 0x7F,
 			finCodigo = 0x2A0000,
 		},
 	},
@@ -5235,6 +5241,7 @@ local function mpCompatSay(text)
 end
 
 function MPCompat.Crc()
+	if CRC_ORIGINAL then return CRC_ORIGINAL end      --(web) a randomised copy of a known ROM keeps the CRC of the original
 	local ok, s = pcall(function() return emu:checksum(C.CHECKSUM.CRC32) end)
 	if not ok or type(s) ~= "string" or #s < 4 then return nil end
 	return string.format("%02X%02X%02X%02X", s:byte(1), s:byte(2), s:byte(3), s:byte(4))

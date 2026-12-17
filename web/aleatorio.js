@@ -50,6 +50,7 @@ function dado(texto) {
 const CAMBIOS = [[61, 186, 4, 37], [64, 65, 4, 37], [67, 68, 4, 37], [75, 76, 4, 37], [79, 199, 7, 97], [93, 94, 4, 37], [95, 208, 4, 30], [117, 230, 4, 40], [123, 212, 4, 30], [133, 196, 7, 93], [133, 197, 7, 94], [137, 233, 4, 30], [328, 329, 4, 35], [373, 374, 4, 30], [373, 375, 7, 97]]
 // Las demas opciones estan en opciones.js.  dosEvo: los iniciales evolucionan dos veces.  legendarios: pueden salir salvajes y en entrenadores
 export function aleatorio(original, clave, op = {}) {
+  if (cual(original) === 'MURCIA') return murcia(original, clave, op)
   const {dosEvo, legendarios} = op, G = JUEGOS[cual(original)]
   if (!G) throw Error('Este juego no admite el modo aleatorio')
   const rom = original.slice(), v = new DataView(rom.buffer), u16 = o => v.getUint16(o, true), u32 = o => v.getUint32(o, true), w16 = (o, x) => v.setUint16(o, x, true)
@@ -294,4 +295,113 @@ function objetos(v, rom, grupos) {
     }
   }
   return r
+}
+
+// ------------------------------------------------------------------ Pokemon Murcia (pokeemerald-expansion)
+// Salvajes y entrenadores al azar, y lo que cuenta en combate (tipos, estadisticas, habilidades, captura). El resto de opciones no se aplican aqui.
+export const NO_MURCIA = ['dosEvo', 'ataques', 'mts', 'objetos', 'rival', 'gimnasios', 'llevan', 'mo', 'fijos', 'correr']
+const MU = {esp: 264, nEsp: 1585, cab: 84, ent: 52, mon: 36, nEnt: 855 * 3, pistas: {especies: 0xA4AF54, salvajes: 0xE20F94, entrenadores: 0xA10E00}}
+function murcia(original, clave, op) {
+  const rom = original.slice(), v = new DataView(rom.buffer), u16 = o => v.getUint16(o, true), u32 = o => v.getUint32(o, true), w16 = (o, x) => v.setUint16(o, x, true)
+  const ptr = p => p >= 0x8000000 && p < 0x8000000 + rom.length - 64, R = p => p - 0x8000000
+  const azar = dado(clave), {legendarios} = op
+  // donde estan las tablas: la pista, y si el juego ha cambiado, se buscan
+  const esEspecies = o => rom[o + MU.esp] === 45 && rom[o + MU.esp + 1] === 49 && rom[o + MU.esp + 2] === 49 && rom[o + 2 * MU.esp] === 60 && rom[o + 2 * MU.esp + 1] === 62
+  const esCab = o => { if (rom[o] > 60 || rom[o + 2] || rom[o + 3]) return false; let hay = 0; for (let k = 0; k < 20; k++) { const p = u32(o + 4 + 4 * k); if (p && !ptr(p)) return false; if (p) hay++ } return hay > 0 }
+  const esSalvajes = o => { let n = 0; for (; n < 30 && esCab(o + MU.cab * n); n++); return n === 30 }
+  const esEnt = o => { const p = u32(o + 8), n = rom[o + 30] >> 5 & 7; return ptr(p) && n > 0 && n <= 6 && u16(R(p) + 20) > 0 && u16(R(p) + 20) < MU.nEsp && rom[R(p) + 26] > 0 && rom[R(p) + 26] <= 100 }
+  const esEntrenadores = o => { let n = 0; for (let t = 1; t < 60; t++) if (esEnt(o + MU.ent * t)) n++; return n > 40 }
+  const busca = (pista, f, paso = 4) => { if (f(pista)) return pista; for (let o = 0; o < rom.length - 0x10000; o += paso) if (f(o)) return o; throw Error('No encuentro las tablas del juego') }
+  const E0 = busca(MU.pistas.especies, esEspecies), S0 = busca(MU.pistas.salvajes, esSalvajes), T0 = busca(MU.pistas.entrenadores, esEntrenadores)
+  const E = s => E0 + MU.esp * s, fuerza = s => { let t = 0; for (let i = 0; i < 6; i++) t += rom[E(s) + i]; return t }
+  const dex = s => u16(E(s) + 60), legend = s => (rom[E(s) + 140] & 0x1F) !== 0
+  const vale = s => !op.gen || !dex(s) || generacion(dex(s)) <= op.gen
+  const evos = s => { const p = u32(E(s) + 160), r = []; if (!ptr(p)) return r; for (let o = R(p), k = 0; k < 16 && u16(o) !== 0xFFFF; k++, o += 12) { const a = u16(o + 4); if (u16(o) && a > 0 && a < MU.nEsp && a !== s) r.push(a) } return r }
+  const vivas = []; for (let s = 1; s < MU.nEsp; s++) if (rom[E(s)] && rom[E(s) + 2]) vivas.push(s)
+  const padre = new Map(); for (const s of vivas) for (const a of evos(s)) if (!padre.has(a)) padre.set(a, s)
+  const orden = [], puesta = new Set(), pon = (s, n = 0) => { if (puesta.has(s)) return; if (padre.has(s) && n < 4) pon(padre.get(s), n + 1); if (!puesta.has(s)) { puesta.add(s); orden.push(s) } }
+  vivas.forEach(s => pon(s))
+  const uno = (l, d) => l[d(l.length)], mezcla = (l, d) => { for (let i = l.length - 1; i > 0; i--) { const j = d(i + 1); [l[i], l[j]] = [l[j], l[i]] } return l }
+  const sala = clave.split('/')[0]
+
+  // lo que cuenta en combate: igual para todos los de la sala
+  if (op.captura) for (const s of vivas) rom[E(s) + 8] = Math.max(rom[E(s) + 8], 100)
+  if (op.fuerza) {
+    const d = dado(sala + '#fuerza'), como = new Map()
+    for (const s of orden) { const p = como.get(padre.get(s)) || mezcla([0, 1, 2, 3, 4, 5], d), x = [...rom.subarray(E(s), E(s) + 6)]; como.set(s, p); if (x[0] > 1) p.forEach((q, i) => { rom[E(s) + i] = x[q] }) }
+  }
+  if (op.tipos) {
+    const d = dado(sala + '#tipos'), n = {}, t = new Map()
+    for (const s of vivas) for (const x of new Set([rom[E(s) + 6], rom[E(s) + 7]])) n[x] = (n[x] || 0) + 1
+    const hay = Object.keys(n).map(Number).filter(x => x && n[x] > 5).sort((a, b) => a - b)
+    for (const s of orden) {
+      const doble = rom[E(s) + 6] !== rom[E(s) + 7], p = t.get(padre.get(s)), a = p ? p[0] : uno(hay, d)
+      const b = !doble ? a : p && p[1] !== a ? p[1] : uno(hay.filter(x => x !== a), d)
+      t.set(s, [a, b]); rom[E(s) + 6] = a; rom[E(s) + 7] = b
+    }
+  }
+  if (op.habilidades) {
+    // fuera las que estropean la partida: Superguarda, Ausente, Predicción, y las que no dejan huir
+    const d = dado(sala + '#habilidades'), NO = new Set([0, 23, 25, 42, 54, 59, 71]), n = {}, c = new Map()
+    for (const s of vivas) for (let k = 0; k < 3; k++) { const h = u16(E(s) + 24 + 2 * k); n[h] = (n[h] || 0) + 1 }
+    const hay = Object.keys(n).map(Number).filter(h => !NO.has(h) && n[h] > 3).sort((a, b) => a - b)
+    for (const s of orden) {
+      const o = E(s) + 24, h = [u16(o), u16(o + 2), u16(o + 4)]
+      if (h.some(x => x === 25 || x === 59)) continue
+      const p = c.get(padre.get(s)) || [uno(hay, d), uno(hay, d), uno(hay, d)]
+      c.set(s, p); h.forEach((x, k) => { if (x) w16(o + 2 * k, p[k]) })
+    }
+  }
+
+  // salvajes: cada lista, con sus Pokemon cambiados (el mismo cambiado igual en toda la zona)
+  const LARGO = [12, 5, 5, 10, 3], zonas = []
+  for (let o = S0; rom[o] !== 255 && esCab(o); o += MU.cab) {
+    const z = []
+    for (let t = 0; t < 4; t++) LARGO.forEach((n, k) => { const p = u32(o + 4 + 20 * t + 4 * k); if (!p) return; const l = u32(R(p) + 4); if (ptr(l)) for (let i = 0; i < n; i++) z.push(R(l) + 4 * i + 2) })
+    zonas.push(z)
+  }
+  const equipos = new Map()                                         // los entrenadores pueden compartir equipo
+  for (let t = 1; t < MU.nEnt; t++) {
+    const o = T0 + MU.ent * t
+    if (!esEnt(o)) continue
+    const p = u32(o + 8), n = rom[o + 30] >> 5 & 7
+    equipos.set(p, Math.max(equipos.get(p) || 0, n))
+  }
+  const todas = new Set(), fuera = new Set()
+  const apunta = s => { if (s > 0 && s < MU.nEsp && fuerza(s) > 150 && (legendarios || !legend(s))) (vale(s) ? todas : fuera).add(s) }
+  zonas.flat().forEach(o => apunta(u16(o)))
+  for (const [p, n] of equipos) for (let i = 0; i < n; i++) apunta(u16(R(p) + MU.mon * i + 20))
+  const lista = [...todas].sort((a, b) => a - b)
+  if (lista.length < 20) throw Error('Hay muy pocos Pokémon para elegir')
+  const parecida = (s, de = lista) => {
+    if (!todas.has(s) && !fuera.has(s) && !legend(s)) return s
+    const f = fuerza(s)
+    for (let m = .08; ; m += .04) { const c = de.filter(x => Math.abs(fuerza(x) - f) <= f * m); if (c.length >= Math.min(10, de.length)) return c[azar(c.length)] }
+  }
+  const nuevo = (s, total) => !total ? parecida(s) : todas.has(s) || fuera.has(s) || legend(s) ? lista[azar(lista.length)] : s
+  const fin = s => { for (let k = 0, e; k < 3 && (e = evos(s).filter(x => todas.has(x))).length; k++) s = e[azar(e.length)]; return s }
+  const hecho = new Set()
+  for (const z of zonas) {
+    const cambio = new Map()
+    for (const o of z) {
+      if (hecho.has(o)) continue
+      hecho.add(o)
+      const s = u16(o)
+      if (!s) continue
+      if (!cambio.has(s)) cambio.set(s, nuevo(s, op.salvTotal))
+      w16(o, cambio.get(s))
+    }
+  }
+  // entrenadores: sin ataques ni habilidad fijos, cada uno lleva los de su especie y nivel
+  for (const [p, n] of equipos) for (let i = 0; i < n; i++) {
+    const o = R(p) + MU.mon * i, s = u16(o + 20), nivel = rom[o + 26]
+    if (!s || s >= MU.nEsp) continue
+    const x = nuevo(s, op.entrTotal), nv = op.duros ? Math.min(100, Math.ceil(nivel * 1.2)) : nivel
+    w16(o + 20, op.ultima && nv >= 40 ? fin(x) : x)
+    rom[o + 26] = nv
+    for (let k = 0; k < 4; k++) w16(o + 12 + 2 * k, 0)
+    w16(o + 24, 0)
+    rom[o + 29] &= ~0x60                                            // sin sexo fijo
+  }
+  return rom
 }

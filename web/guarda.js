@@ -5,11 +5,12 @@ const FUNCIONES = {QUETZAL: [0x80C7A19, 0x81DAC25], ROJOFUEGO: [0x80591AD, 0x80D
 let M, hueco, por, res = ''                                  // por: trozos que ocupa cada copia
 const pon = b => { const p = M._malloc(b.length); M.HEAPU8.set(b, p); return p }
 const lua = s => { res = ''; M.ccall('web_lua', 'number', ['string'], [s]); return res }
-async function abrir(rom, tipo) {
+async function abrir(rom, tipo, funciones) {
   por = tipo === 'QUETZAL' ? 16 : 14
   hueco = rom.length - 64
   while (hueco > 0 && !rom.subarray(hueco, hueco + 64).every(x => x === 255)) hueco -= 64
-  const v = new DataView(rom.buffer, rom.byteOffset + hueco, 64), [mapa, todo] = FUNCIONES[tipo];
+  const v = new DataView(rom.buffer, rom.byteOffset + hueco, 64), [mapa, todo] = funciones || FUNCIONES[tipo] || [];
+  if (!mapa || !todo) throw Error('no sé guardar este juego');
   [0x4B04, 0xF000, 0xF805, 0x2000, 0x4B03, 0xF000, 0xF801, 0xE7FE, 0x4718, 0x46C0].forEach((x, i) => v.setUint16(i * 2, x, true))      // llama a las dos y se queda parado
   v.setUint32(0x14, mapa, true); v.setUint32(0x18, todo, true)
   M = await Nucleo({alLog: t => { res = t }, alEnviar: () => {}})
@@ -52,5 +53,5 @@ function guardar({estado, cb}) {
 }
 let cola = Promise.resolve()
 onmessage = ({data: d}) => {
-  cola = cola.then(async () => { if (d.rom) await abrir(d.rom, d.tipo); else { const s = guardar(d); postMessage({n: d.n, sav: s}, [s.buffer]) } }).catch(e => postMessage({n: d.n, error: String(e)}))
+  cola = cola.then(async () => { if (d.rom) await abrir(d.rom, d.tipo, d.funciones); else { const s = guardar(d); postMessage({n: d.n, sav: s}, [s.buffer]) } }).catch(e => postMessage({n: d.n, error: String(e)}))
 }
