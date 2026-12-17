@@ -10,7 +10,7 @@ local function leer()
   local g = gAddress[GameID]
   local av, s = g.gPlayerAvatar, emu:read8(g.gPlayerAvatar + 4)
   if s >= 64 or PositionData.Underwater then return nil end
-  local sp = g.gSpriteData + s * 0x44
+  local sp = g.gSpriteData + s * (MPSpriteSize or 0x44)
   local p = emu:read32(sp + 0xC)
   local f = emu:read8(av)
   if not tabla(p) then return nil end
@@ -57,6 +57,9 @@ function MPSkinDibujo(id, hueco, item)
   elseif SURF[a] then p, k = s.tablas[2], SURF[a] end
   if not p then return false end
   local d, t = emu:read32(p + 8 * k), emu:read16(p + 8 * k + 4)
+  if emu:read8(p + 6) == 1 then                                        -- pokeemerald-expansion: una sola entrada con las posturas seguidas
+    d, t = emu:read32(p) + k * emu:read16(p + 4), emu:read16(p + 4)   -- (overworld_ascending_frames, relativeFrames)
+  end
   if not MPInRom(d) or (t ~= 0x100 and t ~= 0x200) then return false end
   local v = MPHw.OBJ_TILES + MPBankTile(hueco) * 32
   if SURF[a] and t == 0x100 then                                      -- sobre la montura va de pie: centrado en el dibujo de 32x32

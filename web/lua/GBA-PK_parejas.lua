@@ -3123,6 +3123,7 @@ MPScriptExtra = {}      --script commands that take more operand bytes in this h
 MPBufPtr = nil          --pokeemerald-expansion: the battle buffers are inside gBattleResources (a pointer): {addr, a, b} (profile: bufptr)
 MPBufMetaSaved = nil   --{tbl, meta}: the metatable of the game table before the buffer lookups were put in front of it
 MPCtrlEnd = 0x37        --the controller command that ends a link battle (the one before the terminator)
+MPSpriteSize = 0x44     --size of struct Sprite in gSprites (profile: sprite)
 MPNoBattle = false      --a hack whose battle engine the script's ROM patches do not fit (profile: nobattle)
 MPSpecialMap = {}      --`special N` of the mod -> the number of that special in this hack (profile)
 MPMon = {Size = 100, Words = 25, Chars = 250, Sects = 10, BSects = 4, Standard = true, Hp = 0x56}
@@ -3740,6 +3741,130 @@ MPCompat.Profiles = {
 		},
 	},
 	--<QUETZAL
+	--MURCIA>
+	["6E3927EC"] = {name = "Pokemon Murcia (GBA)", base = "BPEE", size = 33554432, nobattle = true, colores = true, skins = true, sprite = 0x48,
+		set = {
+			gAddress = {
+				BattleMainCB2 = 0x809A364,
+				CB2_EndLinkBattle = 0x809AA28,
+				CB2_HandleStartBattle = 0x80999F4,
+				CB2_InitEndLinkBattle = 0x809A67C,
+				CB2_ReturnToField = 0x81C1370,
+				CB2_WhiteOut = 0x81C1DF8,
+				Cmd_getexp = 0x80C1C70,
+				CreateTask = 0x8246B58,
+				DestroyTask = 0x8246F9C,
+				GetMultiplayerId = 0x8191A60,
+				HandleTurnActionSelectionState = 0x80A277C,
+				InitLinkBattleVsScreen = 0x805E770,
+				InitLocalLinkPlayer = 0x81978EC,
+				LinkOpponentBufferExecCompleted = 0x805ECD0,
+				OpenLink = 0x819880C,
+				PlayerBufferExecCompleted = 0x8063C28,
+				PrepareBufferDataTransfer = 0x8070F34,
+				SetBattleEndCallbacks = 0x806723C,
+				SetLinkBattleEndCallbacks = 0x80671B4,
+				Task_StartWiredCableClubBattle = 0x811564C,
+				Task_StartWiredTrade = 0x81157B0,
+				gAbsentBattlerFlags = 0x2000025,
+				gBattleCommunication = 0x20208CC,
+				gBattleControllerExecFlags = 0x20208D4,
+				gBattleEXP = 0x2000044,
+				gBattleMainFunc = 0x300383C,
+				gBattleMoves = 0x8A3BF28,
+				gBattleTypeFlags = 0x20000B4,
+				gBattlerAttacker = 0x200186D,
+				gBattlerControllerFuncs = 0x3002B1C,
+				gBattlerTarget = 0x200186C,
+				gBlockReceivedStatus = 0x3003860,
+				gBuffer1 = 0x20014F0,
+				gBuffer2 = 0x20013F0,
+				gBuffer3 = 0x2000124,
+				gCameraX = 0x3000DB0,
+				gCameraY = 0x3000DB1,
+				gChosenActionByBattler = 0x2020898,
+				gEffectBattler = 0x20208B8,
+				gEnemyParty = 0x200047C,
+				gEnemyPartyCount = 0x20208DD,
+				gExperienceTables = 0x8B62908,
+				gGraphicsInfo = 0x8E1F04C,
+				gLinkCallback = 0x3003830,
+				gLinkPlayers = 0x2020B0C,
+				gLockControls = 0x300091B,
+				gMainCallback = 0x30022B0,
+				gMainSavedCallback = 0x30022B4,
+				gMapBank = 0x2036C9C,
+				gMapHeader = 0x20208E0,
+				gMultiChoice = 0x8FC797C,
+				gMultiChoiceAmount = 0x8FC7980,
+				gObjectEvents = 0x2000DB4,
+				gPaletteFade = 0x200342C,
+				gPaletteFaded = 0x20018B4,
+				gPaletteUnfaded = 0x2001CB4,
+				gParty = 0x2000224,
+				gPartyCount = 0x20208DC,
+				gPlayerAvatar = 0x2020EB8,
+				gPlayerData = 0x2000DC4,
+				gPlayerRomSpriteLocation = 0x30024CC,
+				gPlayerSprite = 0x20020C0,
+				gReceiveBuffer = 0x2020F14,
+				gReceivedRemoteLinkPlayers = 0x300382F,
+				gSaveBlock1Ptr = 0x3002224,
+				gSaveBlock2Ptr = 0x3002220,
+				gScriptContext = 0x3000D1C,
+				gScriptLoad = 0x300091A,
+				gSelectedObjectEvent = 0x30053E0,
+				gSendBuffer = 0x2021E44,
+				gSpecialVar_8000 = 0x2021D38,
+				gSpeciesInfo = 0x8A4AF54,
+				gSprite = 0x300266C,
+				gSpriteData = 0x20020B4,
+				gTrainerCard = 0x20221A8,
+				gWirelessCommType = 0x3002B30,
+				sBlockSend = 0x30016D0,
+				sIngameTrades = 0x905369C,
+				sObjectEventSpritePalettes = 0x8E200FC,
+			},
+			MPAddress = {
+				callback = 0x3006D20,
+				entry = 0x9FFFFE0,
+				func = 0x8000001,
+				input = 0x8000001,
+				text = 0x9FFFFF8,
+			},
+			MPBattleAddress = {
+				approach = 0x300388C,
+				dobattle = 0x83B7E22,
+				endscript = 0x2020E38,
+				exp = 0x8B62908,
+				initbattle = 0x809DAB0,
+				moves = 0x8A3BF28,
+				outcome = 0x2020924,
+				trainers = 0x8A10E00,
+			},
+			MPEvoAddr = {
+				after = 0x300386C,
+				getevo = 0x81EF058,
+				over = 0x81C1120,
+				ret = 0x81C1370,
+			},
+			OGSAddress = {
+				reserved = 0x30029C0,
+				tags = 0x3000924,
+			},
+			OGCAddress = {
+				layout = 0x3003870,
+			},
+			MPCallback = {
+				Battle = 0x809A364,
+				Field = 0x81C1120,
+				Item = 0x8189F04,
+				Pokemon = 0x81BF464,
+				Pokemon_Summary = 0x807422C,
+			},
+		},
+	},
+	--<MURCIA
 	["1281DCEB"] = {name = "Pokemon Exceeded 11.5", base = "BPEE", size = 33554432,
 		--117 of the mod table values translated by auto_profile.py (13283 functions of 14925 found in the ROM); not translated: MPBattleAddress.dobattle=0x8271454
 		specials = {[0x101] = 0x103, [0x146] = 0x147, [0x147] = 0x148, [0x149] = 0x14A},
@@ -5218,6 +5343,7 @@ function MPCompat.ApplyProfile(gid)
 	if MPMonSet then MPMonSet(100) end                 --the layout of a Pokemon: the decomp's, unless the profile says otherwise
 	MPSpecialMap = {}
 	MPNoBattle = false
+	MPSpriteSize = 0x44
 	MPPatchMap = nil
 	MPBufPtr = nil
 	MPCtrlEnd = 0x37
@@ -5261,6 +5387,7 @@ function MPCompat.ApplyProfile(gid)
 	MPNoBattle = p.nobattle and true or false
 	if p.colores then MPCompat.OtrosColores = true end
 	MPCompat.Skins = p.skins
+	MPSpriteSize = p.sprite or 0x44          --size of struct Sprite: 0x48 in pokeemerald-expansion (it has one more pointer)
 	MPCompat.PosEnPartida = p.posicion
 	MPPatchMap = p.patches
 	--a hack with addresses / a layout / patches of its own has a battle engine of its own: the CRC of the ROM names it
@@ -10156,6 +10283,12 @@ function GetGameVersion()
 		GameID = "AXPI"
 		Language = "it"
 		LanguageTableType = "Western"
+	elseif (GameCode == "AGB-PKMU") then
+		ConsoleForText:print("Pokemon Murcia (GBA, built on Emerald) detected. Script enabled.")
+		EnableScript = true
+		GameID = "BPEE"
+		Language = "es"
+		LanguageTableType = "Western"
 	else
 		ConsoleForText:print("Unknown game. Script disabled.")
 		if DebugMessages.GameType then console:log("GAME ID: " .. GameCode) end
@@ -11406,7 +11539,7 @@ function GetPosition()
 	--gPlayerAvatar: +4 is spriteId, +5 is objectEventId. struct Sprite is 0x44 bytes (images at +0xC, animNum at +0x2A)
 	local avatarSpriteId = emu:read8(gAddress[GameID].gPlayerAvatar+4)
 	if avatarSpriteId >= 64 then avatarSpriteId = 0 end
-	local playerSpriteBase = gAddress[GameID].gSpriteData + (avatarSpriteId * 0x44)
+	local playerSpriteBase = gAddress[GameID].gSpriteData + (avatarSpriteId * (MPSpriteSize or 0x44))
 	PositionData.Bike = emu:read32(playerSpriteBase + 0xC)
 	PositionData.Animate2 = emu:read8(playerSpriteBase + 0x2A)
 	PositionData.AnimType = emu:read8(playerSpriteBase + 0x2B)
@@ -14074,7 +14207,7 @@ function MPFxSpriteBase()
 	if not gi or not gi.gPlayerAvatar or not gi.gSpriteData then return nil end
 	local sid = emu:read8(gi.gPlayerAvatar + 4)
 	if sid >= 64 then return nil end
-	return gi.gSpriteData + sid * 0x44
+	return gi.gSpriteData + sid * (MPSpriteSize or 0x44)
 end
 
 function MPFxSpriteImage()
@@ -17725,7 +17858,7 @@ end
 --is the script that is running one of ours (the pointer of the script engine is inside the area the mod loads scripts into)?
 function MPScriptIsOurs()
 	local g = gAddress[GameID]
-	local ptr = emu:read32(g.gScriptLoad + 16)
+	local ptr = emu:read32((g.gScriptContext or g.gScriptLoad + 8) + 8)
 	return ptr >= g.gScriptData and ptr < g.gScriptData + 0x100
 end
 
@@ -20515,7 +20648,7 @@ function MPVsBegin(trainer)
 	end
 	MPVsStub(false)
 	MPVs.req = {partner = partner, trainer = trainer, team = team, since = TotalFrame, retryAt = nil, started = false, savedBattle = Battle}
-	local resume = emu:read32(g.gScriptLoad + 16)        --the script of the game goes on there after the battle
+	local resume = emu:read32((g.gScriptContext or g.gScriptLoad + 8) + 8)        --the script of the game goes on there after the battle
 	if MPInRom(resume) then MPVs.req.resume = resume end
 	MPVsTrainerFlag(trainer, true)         --the trainer does not see the player again (the "!") while this goes on
 	MPVs.req.flagSet = true
@@ -20538,7 +20671,7 @@ function MPVsPoll()
 	local approach = a.approach and emu:read8(a.approach) or nil
 	if a.approach then emu:write8(a.approach, 0) end
 	local trainer = emu:read16(a.opp)
-	local resume = emu:read32(g.gScriptLoad + 16)         --the script of the game goes on there after the battle
+	local resume = emu:read32((g.gScriptContext or g.gScriptLoad + 8) + 8)         --the script of the game goes on there after the battle
 	if not MPInRom(resume) then resume = nil end
 	MPVs.held = {resume = resume, trainer = trainer, approach = approach}
 	console:log("Versus: the trainer battle (trainer " .. tostring(trainer) .. ") was held back")
@@ -20643,10 +20776,10 @@ function MPVsTick()
 	if w then
 		if not w.primed and emu:read8(g.gScriptLoad) == 1 then
 			w.primed = true
-			emu:write8(g.gScriptLoad + 8, 0)            --stack depth
-			emu:write8(g.gScriptLoad + 9, 1)            --mode: bytecode
-			emu:write32(g.gScriptLoad + 12, 0)          --no native function
-			emu:write32(g.gScriptLoad + 16, w.resume)   --the script goes on here after the battle
+			emu:write8((g.gScriptContext or g.gScriptLoad + 8), 0)            --stack depth
+			emu:write8((g.gScriptContext or g.gScriptLoad + 8) + 1, 1)            --mode: bytecode
+			emu:write32((g.gScriptContext or g.gScriptLoad + 8) + 4, 0)          --no native function
+			emu:write32((g.gScriptContext or g.gScriptLoad + 8) + 8, w.resume)   --the script goes on here after the battle
 			console:log("Versus: the trainer battle of the game started, the script is set to go on at " .. string.format("%X", w.resume))
 		end
 		if IsInMenu() ~= 0 then
@@ -20656,7 +20789,7 @@ function MPVsTick()
 			w.idle = w.idle + 1
 			if w.idle >= 90 then
 				MPVs.watch = nil
-				local ptr = emu:read32(g.gScriptLoad + 16)
+				local ptr = emu:read32((g.gScriptContext or g.gScriptLoad + 8) + 8)
 				local status = emu:read8(g.gScriptLoad)
 				local outcome = emu:read8(a.outcome)
 				console:log(string.format("Versus: after the battle: script status %d, script pointer %X, outcome %d", status, ptr, outcome))
@@ -28054,6 +28187,19 @@ function Loadscript(ScriptNo)
 	end
 end
 
+--writes the 12 words of the script area: the status of the script context (word 1, its first byte), then the context itself
+--(words 3-12). In the decomp's Emerald the context follows the status at +8; in pokeemerald-expansion it is somewhere else
+--(profile: gScriptContext), so it is written there and the bytes after the status are left alone
+function MPWriteScriptArea(LoadScript, ScriptData)
+	local ctx = gAddress[GameID].gScriptContext
+	if not ctx then
+		for i = 1, #ScriptData do emu:write32(LoadScript + (i - 1) * 4, ScriptData[i]) end
+		return
+	end
+	emu:write8(LoadScript, ScriptData[1] & 0xFF)
+	for i = 3, #ScriptData do emu:write32(ctx + (i - 3) * 4, ScriptData[i]) end
+end
+
 function LoadScriptIntoMemory(LoadType)
 	--This puts the script at LoadScript into the memory, forcing it to load
 
@@ -28073,10 +28219,7 @@ function LoadScriptIntoMemory(LoadType)
 		}
 	end
 
-	for i = 1, #ScriptData do
-		emu:write32(LoadScript, ScriptData[i])
-		LoadScript = LoadScript + 4
-	end
+	MPWriteScriptArea(LoadScript, ScriptData)
 end
 
 function RemoveScriptFromMemory()
@@ -28087,10 +28230,7 @@ function RemoveScriptFromMemory()
 		0, 0, 513, 0, 0, 0, 0, 0, 0, 0, 0, 0
 	}
 
-	for i = 1, #ScriptData do
-		emu:write32(LoadScript, ScriptData[i])
-		LoadScript = LoadScript + 4
-	end
+	MPWriteScriptArea(LoadScript, ScriptData)
 end
 
 -- ===========================================================================================================================

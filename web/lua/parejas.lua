@@ -1306,7 +1306,7 @@ function D.mirarReto()                      -- cada fotograma, mientras se esper
   for i = 0, 3 do c:write8(o + 6 + i, 0x8000000 + o + 32 >> 8 * i & 255) end
   c:write8(o + 32, 0xFF)
   cartucho(true)
-  emu:write8(g.gScriptLoad + 8, 0) emu:write8(g.gScriptLoad + 9, 1) emu:write32(g.gScriptLoad + 12, 0) emu:write32(g.gScriptLoad + 16, 0x8000000 + o)
+  emu:write8((g.gScriptContext or g.gScriptLoad + 8), 0) emu:write8((g.gScriptContext or g.gScriptLoad + 8) + 1, 1) emu:write32((g.gScriptContext or g.gScriptLoad + 8) + 4, 0) emu:write32((g.gScriptContext or g.gScriptLoad + 8) + 8, 0x8000000 + o)
   emu:write8(g.gScriptLoad, 0) emu:write8(g.gLockControls, 1)
   fase, lanzado, D.reto, r.lanza = "monta", nil, true, cont
 end

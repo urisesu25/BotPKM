@@ -90,7 +90,8 @@ local function guion(...)
   local b, c, o = {...}, emu.memory.cart0, GameID == "BPRS" and 0xA90900 or 0x1FFB200
   for i, v in ipairs(b) do c:write8(o + i - 1, v) end
   local s = g().gScriptLoad
-  emu:write8(s + 8, 0) emu:write8(s + 9, 1) emu:write32(s + 12, 0) emu:write32(s + 16, 0x8000000 + o) emu:write8(s, 0)
+  local x = g().gScriptContext or s + 8          -- el estado del guion y, detras (o donde diga la ficha), el guion en marcha
+  emu:write8(x, 0) emu:write8(x + 1, 1) emu:write32(x + 4, 0) emu:write32(x + 8, 0x8000000 + o) emu:write8(s, 0)
   emu:write8(g().gLockControls, 1)
 end
 local function objeto(n, cuantos)           -- a la mochila, con la orden del propio juego
