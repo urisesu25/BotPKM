@@ -71,14 +71,29 @@
 </main>
 <main id="partidaVista" hidden>
   <div id="marco"><canvas id="pantalla" width="240" height="160"></canvas><p id="cartel" role="status" hidden></p><p id="turno" role="status" hidden></p><div id="tapa" hidden></div><div id="cuadro" role="dialog" aria-live="polite" hidden></div></div>
+  <button id="plegar" class="suave" aria-label="Ocultar el menú" aria-expanded="true">▲</button>
   <div id="barra"><span id="quien"></span><span id="red"></span><span id="guardada"></span><span id="nuz" hidden></span><label class="vol">Volumen <input type="range" id="volumen" min="0" max="100" step="5"><span id="cuanto"></span></label><button id="retar" class="suave">Retar al otro equipo</button><button id="rendirse" class="suave" hidden>Rendirse</button><button id="silencio" class="suave">Silenciar</button><button id="cambiarTeclas" class="suave">Teclas</button><button id="salvar" class="suave">Guardar</button><button id="bajar" class="suave">Descargar partida</button><button id="grande" class="suave">Pantalla completa</button></div>
   <p id="teclas"></p>
   <div id="mando">
-    <div class="cruz"><button data-k="6">▲</button><button data-k="5">◀</button><button data-k="4">▶</button><button data-k="7">▼</button></div>
-    <div class="medio"><button data-k="9">L</button><button data-k="8">R</button><button data-k="2">SELECT</button><button data-k="3">START</button><button data-k="10" class="x2">x2</button></div>
-    <div class="ab"><button data-k="1">B</button><button data-k="0">A</button></div>
+    <button class="pieza hombro" data-g="l" data-k="9">L</button>
+    <button class="pieza x2" data-g="x2" data-k="10" aria-label="Acelerar">⏩ x2</button>
+    <button class="pieza hombro" data-g="r" data-k="8">R</button>
+    <div class="pieza cruz" data-g="cruz" role="group" aria-label="Cruceta"><i></i><i></i></div>
+    <div class="pieza ab" data-g="ab"><button class="b" data-k="1">B</button><button class="a" data-k="0">A</button></div>
+    <div class="pieza selst" data-g="ss"><button data-k="2">SELECT</button><button data-k="3">START</button></div>
+    <button id="ajusteMando" aria-label="Ajustar los botones">⚙</button>
+    <button id="finMover" hidden>Listo</button>
   </div>
 </main>
+<dialog id="ventanaMando" aria-labelledby="tituloMando">
+  <h2 id="tituloMando">Ajustar los botones</h2>
+  <label class="ajuste">Tamaño <input type="range" id="mTam" min="70" max="150" step="5"><span id="mTamVer"></span></label>
+  <label class="ajuste">Transparencia <input type="range" id="mOpa" min="30" max="100" step="5"><span id="mOpaVer"></span></label>
+  <label class="ajuste"><input type="checkbox" id="mZurdo"> Cruceta a la derecha y A/B a la izquierda</label>
+  <label class="ajuste"><input type="checkbox" id="mVibra"> Vibrar al pulsar</label>
+  <p class="ayuda">Con «Mover los botones» puedes arrastrar cada uno a donde quieras. Se guarda en este móvil.</p>
+  <div class="fila"><button id="mMover" class="suave">Mover los botones</button><button id="mDeSerie" class="suave">Como estaban</button><button id="mCerrar">Listo</button></div>
+</dialog>
 <dialog id="ventanaTeclas" aria-labelledby="tituloTeclas">
   <h2 id="tituloTeclas">Elegir las teclas</h2>
   <p class="ayuda">Pulsa en un botón y después en la tecla que quieras. Si esa tecla ya se usaba, se intercambian.</p>
