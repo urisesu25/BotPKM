@@ -21,9 +21,11 @@ const leer = k => pide('readonly', c => c.get(k)), guardar = (k, v) => pide('rea
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 
 // ------------------------------------------------------------------ sala
-for (const [k, n0] of [['rojo', 0], ['azul', 6]]) for (let i = 1; i <= 6; i++) { const b = document.createElement('button'); b.dataset.p = n0 + i; document.querySelector('.equipo.' + k).append(b) }
+const COLORES = ['rojo', 'azul', 'verde', 'amarillo'], LETRA = 'ravm'           // sitios 1-6, 7-12, 13-18 y 19-24.  La letra es la de los guiones
+const colorDe = n => COLORES[Math.floor((n - 1) / 6)]
+for (const [k, n0] of COLORES.map((c, i) => [c, i * 6])) for (let i = 1; i <= 6; i++) { const b = document.createElement('button'); b.dataset.p = n0 + i; document.querySelector('.equipo.' + k).append(b) }
 const JUEGOS = {LGPIKA: 'LGPika', ROJOFUEGO: 'Rojo Fuego', QUETZAL: 'Quetzal', MURCIA: 'Pokémon Murcia'}
-let op = leerCodigo(''), genSala = 0, tam = 2, juegoSala = '', reglasQ = ''       // lo ultimo, elegido en la sala para todos
+let op = leerCodigo(''), genSala = 0, tam = 2, equipos = 2, juegoSala = '', reglasQ = ''       // lo ultimo, elegido en la sala para todos
 const gen = () => genSala || op.gen || 9                      // Quetzal: hasta que generacion
 let ws, codigo = '', puesto = 0, nombre = '', jugadores = {}, jugando = false, M, entrada = []
 let llave = sessionStorage.llave || (sessionStorage.llave = hex(crypto.getRandomValues(new Uint8Array(12))))
@@ -37,10 +39,10 @@ function conectar() {
     visto = Date.now()
     if (data === 'pong') return
     const m = JSON.parse(data)
-    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; tam = m.tam || 2; reglasQ = m.quetzal || ''; corte = 0; const otro = (m.juego || '') !== juegoSala; juegoSala = m.juego || ''; if (puesto && !jugando && !jugadores[puesto]) puesto = 0; pintar(); mirarGen(); if (otro && !jugando) sacarJuego(); companerosCapa(jugadores, puesto) }
-    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el equipo ' + (m.puesto < 7 ? 'rojo.' : 'azul.')); pintar(); w.send(JSON.stringify({t: 'tiene', tiene: tiene()})); if (jugando) w.send('{"t":"jugando"}') }
+    if (m.t === 'estado') { jugadores = m.jugadores; genSala = m.gen || 0; tam = m.tam || 2; equipos = m.equipos || 2; reglasQ = m.quetzal || ''; corte = 0; const otro = (m.juego || '') !== juegoSala; juegoSala = m.juego || ''; if (puesto && !jugando && !jugadores[puesto]) puesto = 0; pintar(); mirarGen(); if (otro && !jugando) sacarJuego(); companerosCapa(jugadores, puesto) }
+    else if (m.t === 'sentado') { puesto = m.puesto; nombre = m.nombre; if (m.sorteo) decir('¡Sorteo hecho! Te ha tocado el equipo ' + colorDe(m.puesto) + '.'); pintar(); w.send(JSON.stringify({t: 'tiene', tiene: tiene()})); if (jugando) w.send('{"t":"jugando"}') }
     else if (m.t === 'equipo') equipoDe(m.de, m.s)
-    else if (m.t === 'nopuede') decir(m.k === 'tam' ? 'Hay alguien sentado en un hueco que desaparecería. Que se cambie de sitio primero.' : 'No se puede cambiar mientras alguien está jugando.')
+    else if (m.t === 'nopuede') decir(m.k === 'equipos' ? 'Hay alguien sentado en un equipo que desaparecería. Que se cambie de sitio primero.' : m.k === 'tam' ? 'Hay alguien sentado en un hueco que desaparecería. Que se cambie de sitio primero.' : 'No se puede cambiar mientras alguien está jugando.')
     else if (m.t === 'ocupado') decir(m.puesto ? 'Ese sitio ya está ocupado.' : 'La sala está llena.')
   }
   w.onclose = e => {
@@ -70,7 +72,7 @@ function entrar(c) {
   if (!/^(?=.{4,15}$)[A-Z0-9]{1,8}(-[A-Z0-9]{1,6})?$/.test(c)) { decir('Ese código no vale. Son letras y números, como PIKA-7K2M9Q.'); return }
   $('codigo').value = codigo = c; op = leerCodigo(c); verOpciones(); if (rom) mirarPartida()
   if (ws) { const v = ws; ws = null; v.close() }
-  puesto = 0; genSala = 0; tam = 2; reglasQ = ''; jugadores = {}; pintar()
+  puesto = 0; genSala = 0; tam = 2; equipos = 2; reglasQ = ''; jugadores = {}; pintar()
   const u = new URL(location); u.searchParams.set('sala', c); history.replaceState(null, '', u)
   conectar()
 }
@@ -85,7 +87,7 @@ function presentes() {                                       // dice a los guion
   if (!M || !jugando) return
   const sinSala = corte && Date.now() - corte > 12000, {todos, nuevos} = corte && !sinSala ? {todos: ultimos, nuevos: []} : gente.mirar(sinSala ? {} : jugadores, puesto, Date.now(), red)
   if (todos === null || (todos === ultimos && !nuevos.length)) return
-  if (nuevos.length) lua(`_presentes("${[...todos].filter(n => !nuevos.includes(parseInt(n, 16))).join('')}")`)
+  if (nuevos.length) lua(`_presentes("${[...todos].filter(n => !nuevos.includes(parseInt(n, 36))).join('')}")`)
   ultimos = todos; lua(`_presentes("${todos}")`)
 }
 setInterval(presentes, 1000)
@@ -93,6 +95,7 @@ function pintar() {
   for (const b of document.querySelectorAll('[data-p]')) {
     const j = jugadores[b.dataset.p]
     b.hidden = (b.dataset.p - 1) % 6 >= tam
+    b.parentNode.hidden = (b.dataset.p - 1) / 6 >= equipos
     b.textContent = ((b.dataset.p - 1) % 6 + 1) + '. ' + (j ? j.nombre + (j.jugando ? ' (jugando)' : j.conectado ? '' : ' (se ha ido)') : 'Libre')
     const e = j?.conectado && !j.jugando && juegoSala && j.tiene ? +j.tiene[CLASES.indexOf(juegoSala)] : -1
     if (e >= 0) { const s = document.createElement('small'); s.textContent = ['Le falta el juego', '✔ Tiene el juego', '✘ Versión distinta'][e]; b.append(s) }
@@ -103,6 +106,8 @@ function pintar() {
   $('apuntar').hidden = !op.sorteo || !!puesto; $('sortear').hidden = !op.sorteo || !puesto
   $('sortear').disabled = sentados.length < 2 || sentados.some(j => j.jugando)
   for (const b of document.querySelectorAll('[data-t]')) { b.classList.toggle('mio', +b.dataset.t === tam); b.setAttribute('aria-pressed', +b.dataset.t === tam); b.disabled = !puesto }
+  $('numEq').textContent = equipos; $('menosEq').disabled = !puesto || equipos <= 2; $('masEq').disabled = !puesto || equipos >= 4
+  $('retar').textContent = equipos > 2 ? 'Retar a otro equipo' : 'Retar al otro equipo'
   $('tamAyuda').textContent = {2: 'Dos por equipo: cada uno lucha con 3 Pokémon.', 3: 'Tres por equipo: cada uno lucha con 2 Pokémon.', 4: 'Cuatro por equipo: los dos primeros luchan con 2 Pokémon y los otros con 1.', 6: 'Seis por equipo: cada uno lucha con 1 Pokémon.'}[tam] + ' Si sois menos, os tocan más a cada uno.' + (puesto ? '' : ' Para cambiarlo, siéntate primero en un sitio.')
   presentes(); pintarGen(); pintarFaltan()
   $('quien').textContent = 'Sala ' + codigo
@@ -119,6 +124,8 @@ function pintarFaltan() {                                    // a quien le falta
 }
 const ajuste = (k, v) => ws.send(JSON.stringify({t: 'ajuste', k, v}))
 for (const b of document.querySelectorAll('[data-t]')) b.onclick = () => { decir(''); ajuste('tam', +b.dataset.t) }
+$('menosEq').onclick = () => { decir(''); ajuste('equipos', equipos - 1) }
+$('masEq').onclick = () => { decir(''); ajuste('equipos', equipos + 1) }
 $('cualJuego').onchange = () => ajuste('juego', $('cualJuego').value)
 REGIONES.forEach((r, i) => $('region').add(new Option(r, i)))
 for (const {g, n, l} of QUETZAL) {
@@ -176,7 +183,7 @@ function verOpciones() {
   if (op.sorteo) l.push('Equipos por sorteo: apuntaos todos y pulsad «Sortear equipos».')
   if (op.azar || op.nuz) l.push('Esta sala tiene su propia partida, aparte de la normal. Guarda el enlace para seguir otro día.')
   $('reglas').replaceChildren(...l.map(t => { const x = document.createElement('li'); x.textContent = t; return x }))
-  $('comoSitio').textContent = (op.sorteo ? '' : 'Elige tu sitio. ') + 'Los del mismo equipo lucháis juntos contra los entrenadores. Para luchar contra el otro equipo hay un botón durante la partida.'
+  $('comoSitio').textContent = (op.sorteo ? '' : 'Elige tu sitio. ') + 'Los del mismo equipo lucháis juntos contra los entrenadores. Para luchar contra otro equipo hay un botón durante la partida. Con + y − elegís cuántos equipos hay (de 2 a 4).'
 }
 
 // ------------------------------------------------------------------ juego y partida guardada
@@ -491,14 +498,19 @@ function teclaCuadro(k, repetida) {                          // true: esa pulsac
   return true
 }
 function avisoReto(t) {
-  const [o, n] = t.split(' '), quien = jugadores[n]?.nombre || 'Alguien'
-  if (o === '@reto') cuadro(quien + ' propone un combate: equipo rojo contra equipo azul', [['Aceptar', 'Es amistoso: no pierdes nada', () => { lua('Duo.aceptar(true)'); cuadro() }], ['Ahora no', '', () => { lua('Duo.aceptar(false)'); cuadro() }]])
+  const [o, n, c1, c2] = t.split(' '), quien = jugadores[n]?.nombre || 'Alguien', nom = c => COLORES[LETRA.indexOf(c)] || COLORES[0]
+  if (o === '@reto') cuadro(quien + ' propone un combate: equipo ' + nom(c1 || 'r') + ' contra equipo ' + nom(c2 || 'a'), [['Aceptar', 'Es amistoso: no pierdes nada', () => { lua('Duo.aceptar(true)'); cuadro() }], ['Ahora no', '', () => { lua('Duo.aceptar(false)'); cuadro() }]])
   else if (o === '@retono') orden('@aviso ' + quien + ' no puede o no quiere luchar ahora.')
   else if (o === '@retoespero') orden('@aviso Se lo hemos preguntado a todos. El combate empieza cuando contesten.')
   else if (o === '@retoempieza') { cuadro(); $('rendirse').hidden = false; $('retar').hidden = true; }
   else if (o === '@retofin') { cuadro(); $('turno').hidden = true; $('rendirse').hidden = true; $('retar').hidden = false }
 }
-$('retar').onclick = () => { $('retar').blur(); lua('Duo.retar()') }
+$('retar').onclick = () => {                                 // con mas de dos equipos, se elige contra cual (de los que tienen a alguien jugando)
+  $('retar').blur()
+  const mio = colorDe(puesto), otros = [...new Set(Object.keys(jugadores).filter(n => jugadores[n].jugando).map(colorDe))].filter(c => c && c !== mio)
+  if (otros.length < 2) { lua(`Duo.retar(${otros.length ? `"${LETRA[COLORES.indexOf(otros[0])]}"` : ''})`); return }
+  cuadro('¿Contra qué equipo?', [...otros.map(c => ['Equipo ' + c, '', () => { cuadro(); lua(`Duo.retar("${LETRA[COLORES.indexOf(c)]}")`) }]), ['Ahora no', '', () => cuadro()]], () => cuadro())
+}
 $('rendirse').onclick = () => { $('rendirse').blur(); if (confirm('¿Seguro? Si te rindes, gana el otro equipo.')) lua('Duo.elegir(3)') }
 function cartel() {
   $('cartel').textContent = carteles[0]; $('cartel').hidden = false

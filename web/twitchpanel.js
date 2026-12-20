@@ -28,13 +28,13 @@ export function equipoCapa(t) {
   if (usaCapaYa()) capa({t: 'equipo', l: listaEquipo(t)})
 }
 // Los equipos de los demas de la sala, para la capa con &jugador1, &jugador2...
-// Orden: primero los de mi mismo color (rojo/azul) y luego los del otro, cada grupo por numero de sitio
+// Orden: primero los de mi mismo color (rojo, azul, verde o amarillo) y luego los demas, cada grupo por numero de sitio
 const otros = {}
 let orden = [], jugadoresYa = {}, puestoYa = 0
-const rojo = n => n < 7
+const color = n => Math.floor((n - 1) / 6)
 function ordenar() {
   return Object.keys(jugadoresYa).map(Number).filter(n => n !== puestoYa && jugadoresYa[n].conectado)
-    .sort((a, b) => (rojo(a) !== rojo(puestoYa)) - (rojo(b) !== rojo(puestoYa)) || a - b)
+    .sort((a, b) => (color(a) !== color(puestoYa)) - (color(b) !== color(puestoYa)) || a - b)
 }
 export function equipoDe(de, s) {             // llega cada vez que cambia y cada 10 s
   otros[de] = s

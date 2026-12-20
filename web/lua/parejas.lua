@@ -17,8 +17,8 @@ D.retardo = D.retardo or 8       -- fotogramas entre pulsar y que se note (tapa 
 D.activo = false                 -- true mientras se comparte el combate (GBA-PK se queda quieto)
 D.registro = D.registro or function(t) console:log("[Parejas] " .. t) end
 
-D.MAX = 12                       -- sitios 1 a 6: equipo rojo.  7 a 12: equipo azul
-function D.equipoDe(n) return n > 6 and "a" or "r" end
+D.MAX = 24                       -- sitios 1 a 6: equipo rojo.  7 a 12: azul.  13 a 18: verde.  19 a 24: amarillo
+function D.equipoDe(n) local i = (n - 1) // 6 + 1 return i >= 1 and i <= 4 and ("ravm"):sub(i, i) or "r" end
 local compat = {}                -- numero de jugador -> si nuestros juegos valen para luchar juntos (nil: aun no se sabe)
 D.compat = compat
 function D.companeros()          -- los de mi equipo que estan, de menor a mayor
@@ -70,7 +70,7 @@ end
 local presentes = {}              -- (los que no son el anfitrion) quien mas esta conectado
 -- En la web todo va directo por la sala: si se va el jugador 1, los demas siguen juntos. Al entrar en el mapa, cada uno saluda al resto
 local abierto, saludado, enMapa = false, {}, {}
-function D.seHanIdo() for n = 1, 12 do if not (PRESENTES and PRESENTES[n]) then saludado[n], enMapa[n] = nil, nil end end end
+function D.seHanIdo() for n = 1, D.MAX do if not (PRESENTES and PRESENTES[n]) then saludado[n], enMapa[n] = nil, nil end end end
 local function saludar()
   for n in pairs(PRESENTES or {}) do if n ~= D.yo and not saludado[n] then saludado[n] = true _enviar(n, "PH") end end
 end
@@ -1293,9 +1293,13 @@ local miColor = "r"
 local ROTULO_RETO = {"¡EQUIPO CONTRA EQUIPO!", "Esperando a los demás...", "", "L + R + SELECT: no esperar"}
 local ROTULO_RETO2 = {"¡EQUIPO CONTRA EQUIPO!", "Esperando a los demás..."}
 local function aviso(t) if WEB then _log("@aviso " .. t) end log("%s", t) end
-local function presentes()                  -- rojos y azules que estan, yo incluido
+-- Con mas de dos equipos lucha el de quien reta (lado "r") contra el que elige (lado "a"). Los demas siguen a lo suyo
+-- (van dentro de D y no como "local": el archivo ya esta en el limite de 200 variables locales de Lua)
+D.colores = {r = "r", a = "a"}             -- el color de verdad de cada lado del reto
+function D.lado(n) local e = D.equipoDe(n) return e == D.colores.r and "r" or e == D.colores.a and "a" or nil end
+local function presentes()                  -- los de los dos lados que estan, yo incluido
   local r, a = {}, {}
-  for n = 1, D.MAX do if n == D.yo or D.hay(n) then local l = D.equipoDe(n) == "a" and a or r l[#l + 1] = n end end
+  for n = 1, D.MAX do if n == D.yo or D.hay(n) then local l = D.lado(n) if l then table.insert(l == "a" and a or r, n) end end end
   return r, a
 end
 local function soltarReto()                 -- vuelve a donde estaba
@@ -1307,20 +1311,28 @@ local descongelarAntes = descongelar
 function descongelar()
   if reto and reto.parado then soltarReto() else descongelarAntes() end
 end
-function D.retar()                          -- lo pide la pagina
+function D.retar(rival)                     -- lo pide la pagina.  rival: la letra del otro equipo (sin ella, el primero que haya)
+  if reto or fase or D.activo then aviso("Ahora no se puede: estás en otro combate.") return end
+  local mio = D.equipoDe(D.yo)
+  if not rival or rival == mio then
+    rival = nil
+    for n = 1, D.MAX do if not rival and D.hay(n) and D.equipoDe(n) ~= mio then rival = D.equipoDe(n) end end
+  end
+  D.colores = {r = mio, a = rival or (mio == "a" and "r" or "a")}
   local r, a = presentes()
   if reto or fase or D.activo then aviso("Ahora no se puede: estás en otro combate.") return end
   if not dat() then aviso("Con este juego no se puede.") return end
   if #r == 0 or #a == 0 then aviso("Tiene que haber alguien jugando en cada equipo.") return end
   reto = {de = D.yo, pide = {}, desde = cont}
-  for n = 1, D.MAX do if n ~= D.yo and D.hay(n) then reto.pide[n] = false mandar(n, "V", string.pack("<I4s1", emu:romSize(), GameID)) end end
+  for n = 1, D.MAX do if n ~= D.yo and D.hay(n) and D.lado(n) then reto.pide[n] = false mandar(n, "V", string.pack("<I4s1", emu:romSize(), GameID) .. D.colores.r .. D.colores.a) end end
   if WEB then _log("@retoespero") end
 end
 manejar.V = function(de, d)
-  local tam, juego = string.unpack("<I4s1", d)
+  local tam, juego, p = string.unpack("<I4s1", d)
   if reto or tam ~= emu:romSize() or juego ~= GameID or not dat() then mandar(de, "N", "") return end
+  D.colores = {r = d:sub(p, p) ~= "" and d:sub(p, p) or "r", a = d:sub(p + 1, p + 1) ~= "" and d:sub(p + 1, p + 1) or "a"}
   reto = {de = de}
-  if WEB then _log("@reto " .. de) end
+  if WEB then _log("@reto " .. de .. " " .. D.colores.r .. " " .. D.colores.a) end
 end
 function D.aceptar(si)
   if not reto or reto.de == D.yo then return end
@@ -1360,7 +1372,7 @@ function D.mirarReto()                      -- cada fotograma, mientras se esper
   for n = 1, D.MAX do
     if n == D.yo or r.pide[n] and r.pide[n] ~= "no" then eqs[n] = eqs[n] or r.pide[n] l[#l + 1] = n elseif r.pide[n] == false then mandar(n, "X", "") end
   end
-  for _, n in ipairs(conAlguno(l, eqs)) do table.insert(lados[D.equipoDe(n)], n) end
+  for _, n in ipairs(conAlguno(l, eqs)) do local s = D.lado(n) if s then table.insert(lados[s], n) end end
   if #lados.r == 0 or #lados.a == 0 then
     for _, n in ipairs(l) do if n ~= D.yo then mandar(n, "X", "") end end
     aviso("No hay combate: falta gente de uno de los equipos.")
@@ -1491,7 +1503,8 @@ local function terminarReto(gana)           -- gana mi equipo (true), el otro (f
   vuelto, solos = false, false
   D.activo, D.reto, fase, propio, D.antesCb, D.ultimoReto = false, false, nil, nil, nil, color
   if WEB then _log("@retofin") end
-  aviso(color == "r" and "¡Gana el equipo rojo!" or color == "a" and "¡Gana el equipo azul!" or "El combate acaba en empate.")
+  local nombre = ({r = "rojo", a = "azul", v = "verde", m = "amarillo"})[D.colores[color] or ""]
+  aviso(nombre and "¡Gana el equipo " .. nombre .. "!" or "El combate acaba en empate.")
 end
 
 function D.elegir(clase) D.orden = clase end              -- (la pagina) 3: me rindo

@@ -49,10 +49,11 @@ export class Avisos extends DurableObject {
   }
   webSocketClose(ws) { try { ws.close() } catch {} }
 }
-// Lo que se elige en la sala, igual para todos.  tam: huecos por equipo.  juego: con cual se juega.  gen: Quetzal, hasta que generacion (0: lo que diga
+// Lo que se elige en la sala, igual para todos.  tam: huecos por equipo.  equipos: cuantos colores (2 a 4).  juego: con cual se juega.  gen: Quetzal, hasta que generacion (0: lo que diga
 // el codigo).  quetzal: sus reglas (una cifra por regla)
-const VALE = {tam: v => [2, 3, 4, 6].includes(v), juego: v => ['', 'LGPIKA', 'ROJOFUEGO', 'QUETZAL', 'MURCIA'].includes(v), gen: v => Number.isInteger(v) && v >= 1 && v <= 9, quetzal: v => typeof v === 'string' && /^([0-3][0-9a-z]{75})?$/.test(v)}
-const SITIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]       // 1 a 6, equipo rojo; 7 a 12, equipo azul. Se usan los primeros de cada uno
+const VALE = {tam: v => [2, 3, 4, 6].includes(v), equipos: v => [2, 3, 4].includes(v), juego: v => ['', 'LGPIKA', 'ROJOFUEGO', 'QUETZAL', 'MURCIA'].includes(v), gen: v => Number.isInteger(v) && v >= 1 && v <= 9, quetzal: v => typeof v === 'string' && /^([0-3][0-9a-z]{75})?$/.test(v)}
+const SITIOS = Array.from({length: 24}, (_, i) => i + 1)     // 1 a 6, equipo rojo; 7 a 12, azul; 13 a 18, verde; 19 a 24, amarillo. Se usan los primeros de cada uno
+const ORDEN = Array.from({length: 24}, (_, i) => (i % 4) * 6 + (i >> 2) + 1)      // al sentarse sin elegir: el primero de cada equipo, luego el segundo...
 const TIENE = v => /^[012]{3}$/.test(v) ? v : ''                // que juegos tiene cada uno en su navegador (ver web/archivos.js)
 const limpio = x => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16)
 
@@ -60,8 +61,8 @@ export class Sala extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
-    this.puestos = {}                                // 1..12: {ws, nombre, llave, jugando, desde}
-    this.aj = {tam: 2, juego: '', gen: 0, quetzal: ''}
+    this.puestos = {}                                // 1..24: {ws, nombre, llave, jugando, desde}
+    this.aj = {tam: 2, equipos: 2, juego: '', gen: 0, quetzal: ''}
     ctx.blockConcurrencyWhile(async () => { const g = await ctx.storage.get('gen'); Object.assign(this.aj, g && {gen: g}, await ctx.storage.get('ajustes')) })
     for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a?.puesto) this.puestos[a.puesto] = {...a, ws} }
   }
@@ -82,7 +83,7 @@ export class Sala extends DurableObject {
   texto() { return JSON.stringify({t: 'estado', jugadores: this.jugadores(), ...this.aj}) }
   estado() { const t = this.texto(); for (const w of this.ctx.getWebSockets()) try { w.send(t) } catch {} }
   apunta(n) { const {ws, nombre, llave, jugando, vez, tiene} = this.puestos[n]; ws?.serializeAttachment({puesto: +n, nombre, llave, jugando, vez, tiene}) }
-  abierto(n) { return n >= 1 && n <= 12 && (n - 1) % 6 < this.aj.tam }
+  abierto(n) { return n >= 1 && n <= 24 && (n - 1) / 6 < (this.aj.equipos || 2) && (n - 1) % 6 < this.aj.tam }
   mio(ws) { for (const n in this.puestos) if (this.puestos[n].ws === ws) return +n; return 0 }
   webSocketMessage(ws, d) {
     const yo = this.mio(ws)
@@ -108,7 +109,7 @@ export class Sala extends DurableObject {
     if (m.t === 'sentarse') {
       let n = m.puesto | 0
       const llave = String(m.llave || '').slice(0, 64), vale = o => !o || o.llave === llave || (!o.ws && Date.now() - o.desde > 30000)
-      if (!n) n = yo || SITIOS.find(k => this.puestos[k]?.llave === llave) || [1, 7, 2, 8, 3, 9, 4, 10, 5, 11, 6, 12].find(k => this.abierto(k) && vale(this.puestos[k])) || 0       // el primero libre
+      if (!n) n = yo || SITIOS.find(k => this.puestos[k]?.llave === llave) || ORDEN.find(k => this.abierto(k) && vale(this.puestos[k])) || 0       // el primero libre
       const o = this.puestos[n]
       if (!(this.abierto(n) && vale(o))) { ws.send(JSON.stringify({t: 'ocupado', puesto: n})); return }
       if (o?.ws && o.ws !== ws) { o.ws.serializeAttachment({}); try { o.ws.close(4003, 'otra ventana') } catch {} }
@@ -122,7 +123,8 @@ export class Sala extends DurableObject {
     else if (m.t === 'tiene' && yo) { this.puestos[yo].tiene = TIENE(m.tiene); this.apunta(yo) }
     else if (m.t === 'ajuste' && yo && Object.hasOwn(VALE, m.k) && VALE[m.k](m.v)) {      // lo del juego no se cambia si alguien ya juega; el tamano, si caben los que estan
       const ya = Object.values(this.puestos).some(p => p.jugando)
-      if (m.k === 'tam' ? Object.keys(this.puestos).some(n => this.puestos[n].ws && (n - 1) % 6 >= m.v) : ya) { ws.send(JSON.stringify({t: 'nopuede', k: m.k})); ws.send(this.texto()); return }
+      const fuera = n => m.k === 'tam' ? (n - 1) % 6 >= m.v : (n - 1) / 6 >= m.v
+      if (m.k === 'tam' || m.k === 'equipos' ? Object.keys(this.puestos).some(n => this.puestos[n].ws && fuera(n)) : ya) { ws.send(JSON.stringify({t: 'nopuede', k: m.k})); ws.send(this.texto()); return }
       this.aj[m.k] = m.v; this.ctx.storage.put('ajustes', this.aj)
       for (const n in this.puestos) if (!this.abierto(+n)) delete this.puestos[n]
     } else if (m.t === 'equipo' && yo) {             // el equipo de cada uno, para las capas de OBS de los demas (Jugador 1, Jugador 2...)
@@ -135,8 +137,8 @@ export class Sala extends DurableObject {
       if (g.length < 2 || g.some(p => p.jugando)) return
       for (let i = g.length - 1; i; i--) { const k = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [g[i], g[k]] = [g[k], g[i]] }
       this.puestos = {}
-      const rojos = Math.ceil(g.length / 2)
-      g.forEach((p, i) => { const n = i < rojos ? i + 1 : i - rojos + 7; this.puestos[n] = p; this.apunta(n); try { p.ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre: p.nombre, sorteo: true})) } catch {} })
+      const e = this.aj.equipos || 2       // uno a cada equipo, por turnos
+      g.forEach((p, i) => { const n = (i % e) * 6 + Math.floor(i / e) + 1; this.puestos[n] = p; this.apunta(n); try { p.ws.send(JSON.stringify({t: 'sentado', puesto: n, nombre: p.nombre, sorteo: true})) } catch {} })
     } else return
     this.estado()
   }

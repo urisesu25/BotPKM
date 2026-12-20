@@ -15,7 +15,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #jugar{width:100%;font-size:19px;padding:14px}
 #aviso{min-height:24px;color:var(--a)}
 .equipos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.equipo{border-radius:10px;padding:12px;background:var(--f);border-top:4px solid var(--r)}.equipo.azul{border-color:var(--z)}
+.equipo{border-radius:10px;padding:12px;background:var(--f);border-top:4px solid var(--r)}.equipo.azul{border-color:var(--z)}.equipo.verde{border-color:#4cb86a}.equipo.amarillo{border-color:#e8c547}.equipo[hidden]{display:none}
+#cuantosEq b{min-width:1.5em;text-align:center;font-size:18px}#cuantosEq button{min-width:44px;font-size:20px;font-weight:700}
 .equipo button{display:block;width:100%;margin:0 0 8px;background:#2b3b4a;color:var(--t);text-align:left;overflow:hidden;text-overflow:ellipsis}
 .equipo button.mio{background:var(--a);color:#1d1600}
 #partidaVista{display:flex;flex-direction:column;align-items:center;min-height:100dvh;padding:10px}

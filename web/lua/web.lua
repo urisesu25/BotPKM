@@ -98,7 +98,7 @@ function _recibir(de, t)
 end
 function _presentes(t)                    -- la sala avisa de quien esta
   PRESENTES = {}
-  for x in t:gmatch("%x") do PRESENTES[tonumber(x, 16)] = true end      -- una cifra por jugador: 1..9, a, b, c
+  for x in t:gmatch("%w") do PRESENTES[tonumber(x, 36)] = true end      -- una cifra por jugador: 1..9, a..o (hasta 24)
   if Duo and Duo.seHanIdo then Duo.seHanIdo() end
   for n in pairs(abiertos) do if not PRESENTES[n] then abiertos[n] = nil end end
   anunciar()

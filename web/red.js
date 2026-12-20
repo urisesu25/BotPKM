@@ -58,7 +58,7 @@ export class Presentes {
   constructor() { this.v = {} }
   mirar(jugadores, yo, ya, red) {
     const nuevos = []
-    for (let n = 1; n <= 12; n++) {
+    for (let n = 1; n <= 24; n++) {
       const j = jugadores[n], x = this.v[n]
       if (n === yo || (j && x && j.vez !== x.vez)) { delete this.v[n]; red.poner(n, 0) }
       if (n === yo) continue
@@ -70,6 +70,6 @@ export class Presentes {
         if (!j || ya - this.v[n].fuera > 12000) { delete this.v[n]; red.poner(n, 0) }
       }
     }
-    return {todos: Object.keys(this.v).map(n => (+n).toString(16)).join(''), nuevos}
+    return {todos: Object.keys(this.v).map(n => (+n).toString(36)).join(''), nuevos}      // una cifra por jugador: 1..9, a..o
   }
 }
