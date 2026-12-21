@@ -5,7 +5,7 @@ const BUENAS = {
   LGPIKA: '9058b37c5851ae39c4ddcff66d1ff8a7ddeace8244dc054f2a36999b122bcc31',
   ROJOFUEGO: 'ab696c065639e4d73c3c3ed9d4fbf9c7fed593761f3b6746256ff82465596554',
   QUETZAL: '29862991591328edd0d1a35b6fd6064e996859dd3d8fe6c2159e6fd6daddf880',
-  MURCIA: 'cebb93ded7238fcd173af0972cd6eff1de5ce148c0b335d77bbde6ee1683691d',
+  MURCIA: '59160fa79b4bc7ea7013e692f52020848e35e2f21676b9071bd832df548b1f25',
 }
 export const comoEs = (k, sello) => !sello ? 0 : BUENAS[k] === sello ? 1 : 2
 
