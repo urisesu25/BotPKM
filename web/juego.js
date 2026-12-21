@@ -456,10 +456,11 @@ function orden(t) {                                          // avisos de los gu
   else if (t.startsWith('@aviso ')) { carteles.push(t.slice(7)); if (carteles.length === 1) cartel() }
   else if (t === '@poniendoreglas') { poniendo = true; tapa('Poniendo las reglas de la sala…') }
   else if (t === '@listoreglas') { poniendo = false; setTimeout(() => { if (!poniendo) tapa('') }, 500) }
-  else if (t.startsWith('@equipo')) { const s = t.slice(8); equipoCapa(s); if (puesto && ws?.readyState === 1) ws.send(JSON.stringify({t: 'equipo', s})) }      // y a la sala, para las capas de los demas
+  else if (t.startsWith('@equipo')) { const s = t.slice(8); miEquipoTxt = s; equipoCapa(s); if (puesto && ws?.readyState === 1) ws.send(JSON.stringify({t: 'equipo', s})) }      // y a la sala, para las capas de los demas
   else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
   else if (t.startsWith('@unirse')) avisoUnirse(t)
+  else if (t.startsWith('@trato ')) avisoTrato(t)
   else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())
   else if (t === '@aliado') {                                  // en el combate en equipo, el cursor esta en el companero
     const no = () => { lua('Duo.aliado(false)'); cuadro() }
@@ -497,6 +498,50 @@ function teclaCuadro(k, repetida) {                          // true: esa pulsac
   else if (k === 0) l[i]?.click()
   else if (k === 1) atras?.()
   return true
+}
+// ------------------------------------------------------------------ intercambios (lo lleva parejas.lua: Duo.ofrecer, Duo.responder, Duo.confirmar)
+let miEquipoTxt = '', cajaTrato, tratoMio = ''
+const misPokemon = () => miEquipoTxt.split(';').filter(Boolean).map(e => { const [, nv, , , , vc, mote] = e.split(','); return mote === 'Huevo' ? 'Huevo' : `${mote} Nv ${nv}${vc === '1' ? ' ✨' : ''}` })
+const luaTxt = s => JSON.stringify(String(s).replace(/["\\\n\r]/g, ''))
+function cuadroTrato(titulo, ops, volver) { cuadro(titulo, ops, volver); cajaTrato = $('cuadro').firstChild }
+$('trueque').onclick = () => {
+  $('trueque').blur()
+  const otros = Object.keys(jugadores).filter(n => +n !== puesto && jugadores[n].jugando)
+  if (!otros.length) return orden('@aviso No hay nadie más jugando en la sala para intercambiar.')
+  if (!misPokemon().length) return orden('@aviso Espera un momento: aún no se ve tu equipo.')
+  const cerrar = () => cuadro()
+  const elegir = (n, regalo) => cuadro(regalo ? `¿Qué Pokémon le regalas a ${jugadores[n].nombre}?` : `¿Qué Pokémon le ofreces a ${jugadores[n].nombre}?`,
+    [...misPokemon().map((d, i) => [d, '', () => { tratoMio = d; lua(`Duo.ofrecer(${n}, ${i + 1}, ${regalo}, ${luaTxt(d)})`); cuadro(); orden(`@aviso Se lo hemos preguntado a ${jugadores[n].nombre}. Espera su respuesta…`) }]), ['Cancelar', '', cerrar]], cerrar)
+  const modo = n => cuadro(`¿Qué quieres hacer con ${jugadores[n].nombre}?`, [['Cambiar un Pokémon', 'Le ofreces uno tuyo y elige cuál te da', () => elegir(n, false)], ['Regalar un Pokémon', 'Para un amigo que se ha quedado sin Pokémon', () => elegir(n, true)], ['Cancelar', '', cerrar]], cerrar)
+  if (otros.length === 1) modo(otros[0])
+  else cuadro('¿Con quién quieres intercambiar?', [...otros.map(n => [jugadores[n].nombre, 'Equipo ' + colorDe(+n), () => modo(n)]), ['Cancelar', '', cerrar]], cerrar)
+}
+function avisoTrato(t) {
+  const [, o, n, r, ...resto] = t.split(' '), desc = resto.join(' '), quien = jugadores[n]?.nombre || 'Tu amigo'
+  if (o === 'oferta' && r === '1') {
+    const no = () => { lua('Duo.responder(-1, "")'); cuadro() }
+    cuadroTrato(`🎁 ${quien} te regala ${desc}. ¿Lo aceptas?`, [['Sí, gracias', 'Va a tu equipo', () => { lua('Duo.responder(0, "")'); cuadro() }], ['No', '', no]], no)
+  }
+  else if (o === 'oferta') {
+    const no = () => { lua('Duo.responder(-1, "")'); cuadro() }
+    cuadroTrato(`🔄 ${quien} te ofrece ${desc}. ¿Qué le das a cambio?`, [...misPokemon().map((d, i) => [d, '', () => { lua(`Duo.responder(${i + 1}, ${luaTxt(d)})`); cuadro(); orden(`@aviso Esperando a que ${quien} confirme el cambio…`) }]), ['No, gracias', '', no]], no)
+  }
+  else if (o === 'confirma') {
+    const no = () => { lua('Duo.confirmar(false)'); cuadro() }
+    cuadroTrato(`🔄 ${quien} te da ${desc} por tu ${tratoMio}. ¿Hacemos el cambio?`, [['Sí, cambiar', '', () => { lua('Duo.confirmar(true)'); cuadro() }], ['No', '', no]], no)
+  }
+  else if (o === 'fin') {
+    if (cajaTrato && $('cuadro').firstChild === cajaTrato) cuadro()
+    cajaTrato = null
+    const guarda = ' Guarda la partida para no perderlo.'
+    const m = {hecho: '¡Intercambio hecho con ' + quien + '!' + guarda, regalado: 'Le has regalado el Pokémon a ' + quien + '.' + guarda, recibido: '¡' + quien + ' te ha regalado un Pokémon! Ya está en tu equipo.' + guarda,
+      no: quien + ' ha dicho que no.', ocupado: quien + ' está ocupado ahora (en un combate, un menú o en otro intercambio). Probad cuando esté andando por el mapa.',
+      ocupadoyo: 'Ahora no se puede: tienes que estar andando por el mapa, sin menús ni combates.', juego: quien + ' juega a otro juego: no podéis intercambiar.',
+      lleno: quien + ' ya lleva 6 Pokémon: tiene que dejar uno en el PC antes.', llenoyo: 'Ya llevas 6 Pokémon: deja uno en el PC antes de aceptar.',
+      cambio: 'Se ha cancelado el intercambio: algo cambió en el equipo antes de terminar. No se ha cambiado nada.', tarde: 'Se ha cancelado el intercambio: nadie contestó a tiempo.',
+      lejos: quien + ' no está andando por el mapa ahora.', ya: 'Ya tienes otro intercambio a medias.', ultimo: 'No puedes regalar tu último Pokémon.', hueco: 'Ese Pokémon ya no está en tu equipo.'}[r]
+    if (m) orden('@aviso ' + m)
+  }
 }
 let cajaUnirse                                                // el titulo del cuadro "¿te unes?", para cerrarlo solo a el
 function avisoUnirse(t) {

@@ -1120,6 +1120,7 @@ function D.fotograma()
   if not g or not MPBattleAddress or not MPBattleAddress[GameID] then return end
   comprobarJuego()
   seguirReparto()
+  if D.trato then D.mirarTrato() end
   local a = MPBattleAddress[GameID]
   if fase == "lucha" then
     if F > 60 and IsInMenu() == 0 and not D.reto then terminar() return end      -- de vuelta en el mapa
@@ -1696,6 +1697,99 @@ function D.llevarReto(bz, f)                -- cada fotograma del combate. Devue
     mandarElegido()
     if WEB then _log("@espero") end
   end
+end
+
+-- ------------------------------------------------------------------ INTERCAMBIOS
+-- Desde la pagina (boton "Intercambiar"), con cualquiera de la sala que juegue al mismo juego, los dos andando por el mapa:
+--   A ofrece uno de su equipo (I o), para cambiarlo o regalarlo -> B elige cual le da o acepta el regalo (I s) -> A lo ve y confirma (I c)
+--   -> B comprueba que todo sigue igual, pone el suyo y avisa (I h) -> A pone el suyo.  Cualquiera puede cancelar (I n + motivo).
+-- Nadie toca su equipo hasta el final. Si algo se corta en el ultimo paso, como mucho queda repetido: nunca se pierde.
+function D.claveJuego() return string.format("%s/%d/%s/%s", tostring(GameID), TAM, tostring(QUETZAL), tostring(MPPareja ~= nil)) end
+function D.ocupado() return fase or reto or D.activo or reparto or not GameID or not G() or not libre() end
+function D.monEn(i) return leerMon(G().gParty + (i - 1) * TAM) end
+function D.cuantos() return emu:read8(G().gPartyCount) end
+function D.tratoFin(motivo, avisarle)
+  local t = D.trato
+  D.trato = nil
+  if not t then return end
+  if avisarle then mandar(t.con, "I", "n" .. avisarle) end
+  if WEB then _log(string.format("@trato fin %d %s", t.con, motivo or "")) end
+end
+function D.ofrecer(n, i, regalo, desc)            -- (la pagina) i: 1..6
+  local por = D.trato and "ya" or D.ocupado() and "ocupado" or not ruta(n) and "lejos" or (i < 1 or i > D.cuantos()) and "hueco" or regalo and D.cuantos() < 2 and "ultimo"
+  if por then if WEB then _log(string.format("@trato fin %d %s", n, por)) end return end
+  D.trato = {con = n, da = true, slot = i, regalo = regalo, mio = D.monEn(i), desde = cont}
+  mandar(n, "I", "o" .. string.pack("<s1Bs1", D.claveJuego(), regalo and 1 or 0, desc or "") .. D.trato.mio)
+end
+function D.responder(i, desc)                     -- (la pagina) B: que da a cambio (0: acepta el regalo.  -1: no)
+  local t = D.trato
+  if not t or t.da or t.slot then return end
+  if i < 0 then D.tratoFin("", "no") return end
+  if D.ocupado() then D.tratoFin("ocupadoyo", "ocupado") return end
+  if t.regalo then
+    if D.cuantos() >= 6 then D.tratoFin("llenoyo", "lleno") return end
+    t.slot, t.mio = 0, ""
+  else
+    if i < 1 or i > D.cuantos() then return end
+    t.slot, t.mio = i, D.monEn(i)
+  end
+  t.desde = cont
+  mandar(t.con, "I", "s" .. string.pack("<Bs1", t.slot, desc or "") .. t.mio)
+end
+function D.confirmar(si)                          -- (la pagina) A: si de verdad hace el cambio
+  local t = D.trato
+  if not t or not t.da or not t.suyo or t.confirmado then return end
+  if not si then D.tratoFin("", "no") return end
+  if D.ocupado() or D.monEn(t.slot) ~= t.mio then D.tratoFin("cambio", "cambio") return end
+  t.confirmado, t.desde = true, cont
+  mandar(t.con, "I", "c")
+end
+function D.poner(t)                               -- cada uno cambia su equipo
+  local g, n = G(), D.cuantos()
+  if t.regalo and t.da then
+    for i = t.slot, n - 1 do ponerMon(g.gParty + (i - 1) * TAM, D.monEn(i + 1)) end
+    ponerMon(g.gParty + (n - 1) * TAM, string.rep("\0", TAM))
+    emu:write8(g.gPartyCount, n - 1)
+  elseif t.regalo then
+    ponerMon(g.gParty + n * TAM, t.suyo)
+    emu:write8(g.gPartyCount, n + 1)
+  else ponerMon(g.gParty + (t.slot - 1) * TAM, t.suyo) end
+end
+manejar.I = function(de, d)
+  local k, r, t = d:sub(1, 1), d:sub(2), D.trato
+  if k == "o" then
+    local clave, regalo, desc, p = string.unpack("<s1Bs1", r)
+    local mon = r:sub(p)
+    if t then mandar(de, "I", "nocupado")
+    elseif clave ~= D.claveJuego() or #mon ~= TAM then mandar(de, "I", "njuego")
+    elseif regalo == 1 and D.cuantos() >= 6 then mandar(de, "I", "nlleno")
+    else
+      D.trato = {con = de, da = false, regalo = regalo == 1, suyo = mon, desde = cont}
+      if WEB then _log(string.format("@trato oferta %d %d %s", de, regalo, desc)) end
+    end
+    return
+  end
+  if not t or t.con ~= de then return end
+  if k == "n" then D.tratoFin(r ~= "" and r or "no")
+  elseif k == "s" and t.da and not t.suyo then
+    local _, desc, p = string.unpack("<Bs1", r)
+    t.suyo, t.desde = r:sub(p), cont
+    if t.regalo then D.confirmar(true)
+    elseif #t.suyo ~= TAM then D.tratoFin("juego", "juego")
+    elseif WEB then _log(string.format("@trato confirma %d 0 %s", de, desc)) end
+  elseif k == "c" and not t.da and t.slot then
+    if D.ocupado() or (t.regalo and D.cuantos() >= 6) or (not t.regalo and D.monEn(t.slot) ~= t.mio) then D.tratoFin("cambio", "cambio") return end
+    D.poner(t)
+    mandar(de, "I", "h")
+    D.tratoFin(t.regalo and "recibido" or "hecho")
+  elseif k == "h" and t.da and t.confirmado then
+    if D.monEn(t.slot) == t.mio then D.poner(t) end
+    D.tratoFin(t.regalo and "regalado" or "hecho")
+  end
+end
+function D.mirarTrato()                           -- cada fotograma, mientras hay uno a medias
+  local t = D.trato
+  if not ruta(t.con) then D.tratoFin("lejos") elseif cont - t.desde > 3600 then D.tratoFin("tarde", "tarde") end
 end
 
 D.ROTULO2 = {"¡COMBATE EN EQUIPO!", "Entras con tu equipo..."}
