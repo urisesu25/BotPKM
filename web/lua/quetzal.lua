@@ -195,8 +195,21 @@ local function repetidos()
   rom:write16(0xC8676, 0x46C0)                                         -- la arena
   return true
 end
-local puesto, familias
-callbacks:add("frame", function() if not puesto and MPCompat.Skins then familias = repetidos() puesto = ajustar() end end)
+-- Fosiles con el Nuzlocke de Quetzal: el juego no da ningun Pokemon regalado en una zona ya estrenada y el cientifico dice "las CAJAS
+-- estan llenas". Aqui el cientifico de los fosiles (special 0x237) pasa 0xFF al dar el Pokemon, como los regalos que el juego si permite,
+-- asi que todos los fosiles se pueden regenerar (y en modo aleatorio salen al azar, como siempre)
+local function fosiles()
+  local rom = emu.memory.cart0
+  local antes = {0x4C09, 0x4808, 0x8800, 0x2100, 0x9100, 0x9101}
+  for i, x in ipairs(antes) do if rom:read16(0x20DC90 + 2 * i - 2) ~= x then return false end end
+  if rom:read16(0x20DCAA) ~= 0x8020 or rom:read32(0x20DCB4) ~= 0x020390C8 then return false end
+  for i, x in ipairs({0x4C08, 0x8820, 0x21FF, 0x9100, 0x2100, 0x9101}) do rom:write16(0x20DC90 + 2 * i - 2, x) end
+  rom:write16(0x20DCAA, 0x80A0)                                        -- el resultado va a VAR_RESULT, 4 bytes despues de VAR_0x8004
+  return true
+end
+local puesto, familias, fosil
+callbacks:add("frame", function() if not puesto and MPCompat.Skins then familias = repetidos() fosil = fosiles() puesto = ajustar() end end)
+function MPFosilesVer() return tostring(fosil) end
 function MPFamiliasVer() return tostring(familias) end
 function MPInicialesVer() return tostring(puesto) end
 
