@@ -668,6 +668,7 @@ local function prestar(n)
   devolver = v
 end
 local function devolverJuego()
+  if D.habsDevolver then D.habsDevolver() end
   if not devolver then return end
   local c = emu.memory.cart0
   for _, w in ipairs(devolver) do c:write32(w[1], w[2]) end
@@ -744,6 +745,7 @@ manejar.F = function(de, datos)
   local p, esReto, quienes, dr, da, caras
   clave, esReto, trainer, D.retardo, quienes, dr, da, misPuestos, caras, p = string.unpack("<I4BHBs1s1s1s1s1", datos)
   ponerGente(quienes)
+  if D.habsPrestar then D.habsPrestar(de) end           -- Cápsula Maestra: las habilidades de quien monta el combate
   if esReto == 0 then prestar(de) end
   emu:loadStateBuffer(descomprimir(datos:sub(p)), 0)
   soyA = false
@@ -1532,6 +1534,7 @@ local function terminarReto(gana)           -- gana mi equipo (true), el otro (f
   local color = gana == nil and "x" or gana and miColor or miColor == "r" and "a" or "r"
   desviar(false)
   cartucho(false)
+  if D.habsDevolver then D.habsDevolver() end
   emu:loadStateBuffer(propio, 0)
   vuelto, solos = false, false
   D.activo, D.reto, fase, propio, D.antesCb, D.ultimoReto = false, false, nil, nil, nil, color

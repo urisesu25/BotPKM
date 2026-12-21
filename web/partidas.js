@@ -39,7 +39,7 @@ export class Partidas {
   traer(sav, nota) {                                         // una partida de un archivo: se anade, no cambia ninguna
     return this.turno(async () => {
       const yo = dueno(sav)?.id, d = {sav}
-      for (const x of this.lista) { const v = await this.datos(x.id); if (v && dueno(v.sav)?.id === yo) { d.hechos = v.hechos; d.nuz = v.nuz; break } }
+      for (const x of this.lista) { const v = await this.datos(x.id); if (v && dueno(v.sav)?.id === yo) { d.hechos = v.hechos; d.nuz = v.nuz; d.habs = v.habs; break } }
       const x = await this.hacer(d, {nota, cuando: Date.now()})
       this.lista.push(x); this.actual = x.id
       await this.guardar('lista' + this.cajon, this.lista)
@@ -50,7 +50,7 @@ export class Partidas {
       let x = this.una(), d = x && await this.datos()
       if (!x) { if (!cambios.sav) return; x = await this.hacer(d = cambios, {}); this.lista.push(x); this.actual = x.id; this.empezada = true }
       else {
-        if (!this.empezada) { this.empezada = true; x.antes = x.cuando || 1; await this.guardar('a' + x.id, {sav: d.sav, hechos: d.hechos, nuz: d.nuz}) }      // como estaba antes de esta vez
+        if (!this.empezada) { this.empezada = true; x.antes = x.cuando || 1; await this.guardar('a' + x.id, {sav: d.sav, hechos: d.hechos, nuz: d.nuz, habs: d.habs}) }      // como estaba antes de esta vez
         await this.guardar('p' + x.id, {...d, ...cambios})
       }
       if (cambios.sav) { const d = dueno(cambios.sav); if (d) { x.quien = d.nombre; x.nuzQ = d.nuzQ } }

@@ -7,7 +7,7 @@ import {twitch, alDecir, copiaFuera, equipoCapa, equipoDe, companerosCapa} from 
 const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const perfil = q.get('perfil') || ''                         // para abrir varias ventanas de prueba en el mismo navegador
-const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'quetzal', 'datos', 'nuzlocke', 'twitch']
+const LUAS = ['web', 'arranque', 'inicio', 'letras', 'GBA-PK_parejas', 'parejas', 'quetzal', 'datos', 'nuzlocke', 'twitch', 'capsula']
 const decir = t => { $('aviso').textContent = t }
 
 // ------------------------------------------------------------------ almacen del navegador (juego y partidas)
@@ -328,6 +328,7 @@ let dudosa, nuzAhora, guardadaA = 0
 function conEso() {                                          // lo que acompana a la partida: rivales ganados ayudando, y la lista del Nuzlocke
   const r = {}
   try { r.hechos = M.FS.readFile('hechos.txt') } catch {}
+  try { r.habs = M.FS.readFile('habilidades.txt') } catch {}
   if (nuzAhora) r.nuz = nuzAhora
   return r
 }
@@ -430,6 +431,7 @@ $('jugar').onclick = async () => {
     sav = mia.sav
     if (op.nuz && reglas) { if (mia.nuz) M.FS.writeFile('nuzlocke.txt', nuzAhora = mia.nuz); $('nuz').hidden = false }
     if (mia.hechos) M.FS.writeFile('hechos.txt', mia.hechos)
+    if (mia.habs) M.FS.writeFile('habilidades.txt', mia.habs)
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
