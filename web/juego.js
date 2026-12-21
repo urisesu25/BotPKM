@@ -433,7 +433,7 @@ $('jugar').onclick = async () => {
     M.FS.writeFile('huellas.sum', huellas(juego))
     const s = sav || new Uint8Array(0x20000).fill(255)
     if (M._web_abrir(pon(juego), juego.length, pon(s), s.length, 48000)) throw Error('no arranca')
-    lua(`${juego !== rom && tipo === 'MURCIA' ? `CRC_ORIGINAL="${crc32(rom)}" ` : ''}GENERACION=${genUsada = gen()} REGLASQ="${reglasQ || textoQuetzal(0, () => undefined)}" NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
+    lua(`${juego !== rom && tipo === 'MURCIA' ? `CRC_ORIGINAL="${crc32(rom)}" ` : ''}GENERACION=${genUsada = gen()} REGLASQ="${reglasQ || textoQuetzal(0, () => undefined)}" NUZLOCKE=${op.nuz && reglas} NOMBRE_JUGADOR="${nombre}" Duo={yo=${puesto}, juntos=${juntos}, ip="sala", archivo="${sello + (op.distinto && reglas ? clave : '')}", huellas="huellas.sum"} dofile("arranque.lua")`)
     M._web_enganchar()
     prepararGuarda(juego)
   } catch (e) { console.error(e); decir('No se ha podido abrir el juego. Recarga la página y prueba otra vez.'); return }
@@ -459,6 +459,7 @@ function orden(t) {                                          // avisos de los gu
   else if (t.startsWith('@equipo')) { const s = t.slice(8); equipoCapa(s); if (puesto && ws?.readyState === 1) ws.send(JSON.stringify({t: 'equipo', s})) }      // y a la sala, para las capas de los demas
   else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
+  else if (t.startsWith('@unirse')) avisoUnirse(t)
   else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())
   else if (t === '@aliado') {                                  // en el combate en equipo, el cursor esta en el companero
     const no = () => { lua('Duo.aliado(false)'); cuadro() }
@@ -496,6 +497,18 @@ function teclaCuadro(k, repetida) {                          // true: esa pulsac
   else if (k === 0) l[i]?.click()
   else if (k === 1) atras?.()
   return true
+}
+let cajaUnirse                                                // el titulo del cuadro "¿te unes?", para cerrarlo solo a el
+function avisoUnirse(t) {
+  const [o, n] = t.split(' '), quien = jugadores[n]?.nombre || 'Tu compañero'
+  if (o === '@unirse') {
+    const no = () => { lua('Duo.unirme(false)'); cuadro() }
+    cuadro('⚔ ' + quien + ' ha empezado un combate. ¿Te unes?', [['Sí, me uno', 'Lucháis juntos en un combate doble', () => { lua('Duo.unirme(true)'); cuadro() }], ['Ahora no', 'Sigues jugando por tu cuenta', no]], no)
+    cajaUnirse = $('cuadro').firstChild
+  }
+  else if (o === '@unirsefin') { if (cajaUnirse && $('cuadro').firstChild === cajaUnirse) cuadro(); cajaUnirse = null }
+  else if (o === '@unirseno') orden('@aviso ' + quien + ' prefiere no unirse a este combate.')
+  else if (o === '@unirsetarde') orden('@aviso ' + quien + ' no ha contestado a tiempo: el combate sigue sin su ayuda.')
 }
 function avisoReto(t) {
   const [o, n, c1, c2] = t.split(' '), quien = jugadores[n]?.nombre || 'Alguien', nom = c => COLORES[LETRA.indexOf(c)] || COLORES[0]
@@ -557,6 +570,17 @@ function dibujar() {
 
 // ------------------------------------------------------------------ botones
 const recuerda = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v } catch {} }
+let juntos = recuerda('juntos' + perfil) !== 'no'          // false: ni llamo a mi equipo a mis combates ni entro en los suyos
+function pintarJuntos() {
+  $('juntos').textContent = 'Luchar en equipo: ' + (juntos ? 'sí' : 'no')
+  $('juntos').title = juntos ? 'Cuando empiezas un combate, a tus compañeros les sale la pregunta de si se unen (y a ti, cuando lo empiezan ellos)' : 'Luchas tú solo: no llamas a tu equipo ni te llaman a sus combates'
+}
+$('juntos').onclick = () => {
+  juntos = !juntos; recuerda('juntos' + perfil, juntos ? 'si' : 'no'); pintarJuntos(); $('juntos').blur()
+  try { lua(`Duo.juntos=${juntos}`) } catch {}
+  orden('@aviso ' + (juntos ? 'Luchar en equipo: sí. Cuando empieces un combate, tu equipo podrá unirse.' : 'Luchar en equipo: no. Tus combates son solo tuyos y no te llamarán a los de tu equipo.'))
+}
+pintarJuntos()
 const BOTONES = [[6, 'Arriba'], [7, 'Abajo'], [5, 'Izquierda'], [4, 'Derecha'], [0, 'Botón A (aceptar, hablar)'], [1, 'Botón B (cancelar, correr)'], [3, 'START (menú)'], [2, 'SELECT'], [9, 'L'], [8, 'R'], [X2, 'Acelerar x2 (mantener)']]
 const DE_SERIE = [['KeyX', 'X'], ['KeyZ', 'Z'], ['Backspace', 'Retroceso'], ['Enter', 'Intro'], ['ArrowRight', '→'], ['ArrowLeft', '←'], ['ArrowUp', '↑'], ['ArrowDown', '↓'], ['KeyS', 'S'], ['KeyA', 'A'], ['Space', 'Espacio']]
 const NOMBRES = {' ': 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', AltGraph: 'Alt Gr', Tab: 'Tabulador', CapsLock: 'Bloq Mayús', Delete: 'Supr', Insert: 'Insertar', Home: 'Inicio', End: 'Fin', PageUp: 'Re Pág', PageDown: 'Av Pág', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Dead: 'Tilde'}

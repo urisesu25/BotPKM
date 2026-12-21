@@ -1,7 +1,8 @@
 -- COMBATES EN EQUIPO (se carga despues de GBA-PK_Multiplayer.lua)
 -- Un combate de entrenador de un jugador se convierte en un combate doble con los companeros de su equipo (de 2 a 6 personas).
 --  1. El que empieza (A) se detiene justo antes del combate y pide ayuda a su equipo.
---  2. Cada companero, cuando esta libre, guarda su momento actual y manda sus Pokemon.
+--  2. Cada companero, cuando esta libre, guarda su momento actual y manda sus Pokemon. En la web antes se le pregunta si quiere unirse
+--     (D.unirme), y quien tiene "Luchar en equipo: no" (D.juntos = false) ni llama a los suyos ni entra en los combates de ellos.
 --  3. A monta el equipo de 6 por turnos (A1 B1 C1 A2 B2 C2), hace una foto completa del juego y la manda.
 --  4. Todos los emuladores siguen desde esa foto, fotograma a fotograma, con las mismas teclas.
 --  5. Al acabar, cada uno recupera lo suyo con los Pokemon actualizados.
@@ -696,13 +697,33 @@ manejar.P = function(de)
   if compat[de] == false then mandar(de, "N", "") return end
   if not compat[de] then return end                                     -- aun no se sabe: A vuelve a preguntar
   if fase == "pido" and D.yo > de then unirse(de) return end
-  if not fase then fase, anfitrion, propio = "voy", de, nil end
+  if fase then return end
+  if WEB and D.juntos == false then mandar(de, "N", "q") return end
+  if WEB then                                    -- se pregunta primero; la pagina contesta con D.unirme
+    if not D.pregunta then D.pregunta = de _log("@unirse " .. de) end
+    if D.pregunta ~= de then mandar(de, "N", "q") end            -- ya tiene otra pregunta abierta
+    return
+  end
+  fase, anfitrion, propio = "voy", de, nil
 end
-manejar.N = function(de)
+function D.unirme(si)                            -- (la pagina) la respuesta a "¿te unes al combate?"
+  local de = D.pregunta
+  D.pregunta = nil
+  if not de then return end
+  if not si or fase or not ruta(de) then mandar(de, "N", "q") return end
+  fase, anfitrion, propio = "voy", de, nil
+  mandar(de, "Q", "")
+end
+manejar.Q = function(de) if fase == "pido" and D.acepta then D.acepta[de] = true end end          -- ha dicho que si: ya no se le deja de esperar
+function D.sinPregunta() if D.pregunta then D.pregunta = nil if WEB then _log("@unirsefin") end end end
+manejar.N = function(de, d)
   if reto and reto.de == D.yo and reto.pide[de] == false then
     reto.pide[de] = "no"
     if WEB then _log("@retono " .. de) end
-  elseif fase == "pido" then sinEl[de] = true end
+  elseif fase == "pido" and not sinEl[de] then
+    sinEl[de] = true
+    if WEB and d == "q" then _log("@unirseno " .. de) end
+  end
 end
 function D.crc()
   if not D.crcJuego then
@@ -711,6 +732,7 @@ function D.crc()
   return D.crcJuego
 end
 manejar.X = function(de)                 -- A sigue sin mi
+  if D.pregunta == de then D.sinPregunta() end
   if fase == "voy" and anfitrion == de then descongelar() end
   if reto and reto.de == de then
     reto = nil
@@ -992,6 +1014,8 @@ end
 local function esEntrenador() return emu:read32(G().gBattleTypeFlags) & (X and ~5 or ~1) == 8 end
 local function pedir()
   fase, esperaDesde, D.rotulado, recib, sinEl = "pido", cont, nil, {}, {}
+  D.acepta = {}
+  D.sinPregunta()
   for _, n in ipairs(D.companeros()) do mandar(n, "P", "") end
 end
 -- B iba a empezar otro combate a la vez: vuelve a ese momento. Si era el mismo rival, ya cuenta como hecho para los dos
@@ -1130,6 +1154,7 @@ function D.fotograma()
   end
   if cont % 60 == 0 then for n = 1, D.MAX do if n ~= D.yo then if D.equipoDe(n) == D.equipoDe(D.yo) then presentarse(n) else enviada[n] = nil end end end end
   if reto then D.mirarReto() end
+  if D.pregunta and cont % 60 == 0 and not ruta(D.pregunta) then D.sinPregunta() end
   local cb = emu:read32(g.gMainCallback)
   if (not fase or fase == "voy" and not propio) and cb == a.initbattle + 1 and D.antesCb ~= cb and esEntrenador() and deHistoria()
     and yaGanado(emu:read16(a.opp), mapa(), true) then
@@ -1139,7 +1164,7 @@ function D.fotograma()
     if WEB then _log("@aviso A este rival ya lo ganasteis juntos: no hay que repetir el combate.") end
   elseif not fase and cb == a.initbattle + 1 and D.antesCb ~= cb then
     if D.saltar then D.saltar = false
-    elseif esEntrenador() and #D.companeros() > 0 and buscarQuieto() then
+    elseif esEntrenador() and #D.companeros() > 0 and D.juntos ~= false and buscarQuieto() then
       emu:write32(g.gMainCallback, quieto)
       pedir()
       log("Esperando a tu equipo para el combate...")
@@ -1147,6 +1172,13 @@ function D.fotograma()
   elseif fase == "pido" then
     rotulo(D.ROTULO)
     local l, faltan = D.companeros(), 0
+    for _, n in ipairs(l) do
+      if WEB and not recib[n] and not sinEl[n] and not D.acepta[n] and cont - esperaDesde > 1800 then         -- 30 s sin contestar: sin el
+        sinEl[n] = true
+        mandar(n, "X", "")
+        _log("@unirsetarde " .. n)
+      end
+    end
     for _, n in ipairs(l) do if not recib[n] and not sinEl[n] then faltan = faltan + 1 if (cont - esperaDesde) % 120 == 0 then mandar(n, "P", "") end end end
     for n in pairs(recib) do if not ruta(n) then recib[n] = nil end end
     if faltan > 0 and cont - esperaDesde > 120 and emu:getKeys() & 0x304 == 0x304 then faltan = 0 end
@@ -1667,7 +1699,7 @@ function D.llevarReto(bz, f)                -- cada fotograma del combate. Devue
 end
 
 D.ROTULO2 = {"¡COMBATE EN EQUIPO!", "Entras con tu equipo..."}
-D.ROTULO = {"¡COMBATE EN EQUIPO!", "Esperando a tu equipo...", "(tienen que estar libres en el mapa)", "", ROTULO_PIE}
+D.ROTULO = {"¡COMBATE EN EQUIPO!", "Esperando a tu equipo...", WEB and "(les preguntamos si se unen)" or "(tienen que estar libres en el mapa)", "", ROTULO_PIE}
 function D.fase() return tostring(fase) end
 callbacks:add("frame", function()
   local ok, e = xpcall(D.fotograma, debug.traceback)
