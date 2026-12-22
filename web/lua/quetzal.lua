@@ -207,8 +207,22 @@ local function fosiles()
   rom:write16(0x20DCAA, 0x80A0)                                        -- el resultado va a VAR_RESULT, 4 bytes despues de VAR_0x8004
   return true
 end
-local puesto, familias, fosil
-callbacks:add("frame", function() if not puesto and MPCompat.Skins then familias = repetidos() fosil = fosiles() puesto = ajustar() end end)
+-- Legendarios con el Nuzlocke de Quetzal: se pueden capturar siempre, aunque la zona ya este gastada, y no gastan la captura de la zona.
+-- El juego ya tiene un caso en el que perdona la zona (0x82B0A1C): aqui entran tambien los combates marcados como legendario (0x2000) o errante (0x400)
+local function legendarios()
+  local rom = emu.memory.cart0
+  local COD, GASTA = 0x1FFDE00, 0x48044
+  if rom:read16(0x10770A) ~= 0x2800 or rom:read32(0x10770C) ~= 0x4802D006 or rom:read32(GASTA) ~= 0x02C0837A then return false end
+  for i, x in ipairs({0x4809, 0x7801, 0x2900, 0xD002, 0x7881, 0x2900, 0xD108, 0x4807, 0x6800, 0x2124, 0x0209, 0x4208, 0xD102, 0x4805, 0x4700, 0x46C0,
+    0x2100, 0x4804, 0x4700, 0x46C0}) do rom:write16(COD + 2 * i - 2, x) end
+  for i, x in ipairs({0x0203EE8C, 0x02022FBC, 0x0810771D, 0x08107775}) do rom:write32(COD + 0x24 + 4 * i, x) end
+  rom:write16(0x107706, 0x4801) rom:write16(0x107708, 0x4700) rom:write16(0x10770A, 0x46C0) rom:write32(0x10770C, 0x8000001 + COD)
+  rom:write32(GASTA, 0x02C0A77A)                                       -- combates que no gastan la zona
+  return true
+end
+local puesto, familias, fosil, legend
+callbacks:add("frame", function() if not puesto and MPCompat.Skins then familias = repetidos() fosil = fosiles() legend = legendarios() puesto = ajustar() end end)
+function MPLegendariosVer() return tostring(legend) end
 function MPFosilesVer() return tostring(fosil) end
 function MPFamiliasVer() return tostring(familias) end
 function MPInicialesVer() return tostring(puesto) end
