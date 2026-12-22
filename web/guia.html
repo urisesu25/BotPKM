@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Legendarios de Quetzal</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+#guia{max-width:900px;margin:0 auto;padding:32px 20px 60px}#guia ul{padding-left:20px}#guia li{margin:4px 0}
+#guia #busca{width:100%;margin:4px 0 14px}
+#guia #lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
+#lista li{background:var(--p);border-radius:12px;padding:14px 16px;margin:0}#lista h3{font-size:18px;margin:0}#lista h3 small{color:var(--s);font-weight:400;font-size:14px}
+.sitio{margin:2px 0 8px;color:var(--a)}dl{margin:0}dt{color:var(--s);font-size:13px;margin-top:6px}dd{margin:0}
+</style>
+</head>
+<body>
+<main id="guia">
+  <h1>Legendarios de Quetzal</h1>
+  <p class="lema">Dónde están en Hoenn y qué hay que hacer para que aparezcan.</p>
+  <section>
+    <h2>Ocultos o Visibles</h2>
+    <p>En las opciones del juego, en «Pokémon», está «Legendarios». Si no se toca, viene en <b>Ocultos</b>.</p>
+    <ul>
+      <li><b>Ocultos:</b> hay que llevar un equipo especial. Son 5 o 6 Pokémon y todos tienen que cumplir lo que se pide.</li>
+      <li><b>Visibles:</b> el equipo da igual, solo cuenta lo avanzado que vayas. Puedes cambiar a Visibles con la partida empezada, pero ya no podrás volver a Ocultos.</li>
+    </ul>
+    <p class="ayuda">Cuando cumplas la condición, sal de la zona y vuelve a entrar.</p>
+  </section>
+  <section>
+    <h2>Al luchar contra uno</h2>
+    <ul>
+      <li>Si huyes, el legendario sigue en su sitio. Si lo debilitas, se pierde.</li>
+      <li>Con el Nuzlocke puedes intentar capturarlo siempre: no cuenta para la zona ni la gasta.</li>
+      <li>Al empezar el combate, la partida deja de guardarse sola. Cuando acabes, guarda tú con el botón «Guardar» o desde el menú del juego.</li>
+      <li>Con «Pokémon estáticos» al azar, en su sitio puede salir otro Pokémon.</li>
+    </ul>
+  </section>
+  <label for="busca">Busca un Pokémon, un sitio o un tipo</label>
+  <input id="busca" type="search" autocomplete="off">
+  <p id="nada" role="status" hidden>No hay ninguno con esas palabras.</p>
+  <ul id="lista">
+<li><h3>Articuno</h3><p class="sitio">Cueva Cardumen</p><dl><dt>Ocultos</dt><dd>Todo de tipo Hielo.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Zapdos</h3><p class="sitio">Malvalanova</p><dl><dt>Ocultos</dt><dd>Todo de tipo Eléctrico.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Moltres</h3><p class="sitio">Monte Cenizo</p><dl><dt>Ocultos</dt><dd>Todo de tipo Fuego.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Mewtwo</h3><p class="sitio">Calle Victoria</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Mew. Mew el primero y los demás de tipo Psíquico.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Mew.</dd></dl></li>
+<li><h3>Raikou</h3><p class="sitio">Ruta 119</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Zapdos. Zapdos el primero y los demás de tipo Eléctrico.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Zapdos.</dd></dl></li>
+<li><h3>Entei</h3><p class="sitio">Desfiladero</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Moltres. Moltres el primero y los demás de tipo Fuego.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Moltres.</dd></dl></li>
+<li><h3>Suicune</h3><p class="sitio">Ruta 130</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Raikou y a Entei. Raikou el primero, Entei el segundo y los demás de tipo Agua.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Raikou y a Entei.</dd></dl></li>
+<li><h3>Latias</h3><p class="sitio">Isla del Sur</p><dl><dt>Ocultos</dt><dd>Ir con un personaje chica y que todos sean hembras.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Latios</h3><p class="sitio">Isla del Sur</p><dl><dt>Ocultos</dt><dd>Ir con un personaje chico y que todos sean machos.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Jirachi</h3><p class="sitio">Sitio sin localizar</p><dl><dt>Ocultos</dt><dd>Todos con Imitación.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Uxie</h3><p class="sitio">Ruta 120</p><dl><dt>Ocultos</dt><dd>Todo de tipo Psíquico.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Mesprit</h3><p class="sitio">Ruta 120</p><dl><dt>Ocultos</dt><dd>Todo de tipo Psíquico.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Azelf</h3><p class="sitio">Ruta 120</p><dl><dt>Ocultos</dt><dd>Todo de tipo Psíquico.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Dialga</h3><p class="sitio">Cascada Meteoro</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Uxie, Mesprit y a Azelf. Haber ganado a León. Todo de Sinnoh (4.ª generación) e ir con un personaje de Sinnoh (León, Maya o la rubia vestida de negro).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Uxie, Mesprit y a Azelf. Haber ganado a León.</dd></dl></li>
+<li><h3>Palkia</h3><p class="sitio">Cascada Meteoro</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Uxie, Mesprit y a Azelf. Haber ganado a León. Todo de Sinnoh (4.ª generación) e ir con un personaje de Sinnoh (León, Maya o la rubia vestida de negro).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Uxie, Mesprit y a Azelf. Haber ganado a León.</dd></dl></li>
+<li><h3>Heatran</h3><p class="sitio">Guarida Magma</p><dl><dt>Ocultos</dt><dd>Todos con Fuego o Acero como primer tipo.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Regigigas</h3><p class="sitio">Cámara Sellada</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Regieleki y a Regidrago. Justo cinco Pokémon, por este orden y todos al nivel 100: Regirock, Regice, Registeel, Regieleki y Regidrago.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Regieleki y a Regidrago. Ser campeón.</dd></dl></li>
+<li><h3>Giratina</h3><p class="sitio">Monte Pírico</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Dialga y a Palkia. Todo de Sinnoh (4.ª generación) e ir con un personaje de Sinnoh (León, Maya o la rubia vestida de negro).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Dialga y a Palkia.</dd></dl></li>
+<li><h3>Cresselia</h3><p class="sitio">Cascada Meteoro</p><dl><dt>Ocultos</dt><dd>Todos con Fotosíntesis.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Manaphy</h3><p class="sitio">Bajo el agua (zona de la Ruta 130)</p><dl><dt>Ocultos</dt><dd>Todo de tipo Agua. Además, un contador del juego debe llegar a 30 y no sabemos cuál es.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Darkrai</h3><p class="sitio">Sitio sin localizar</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cresselia. Todos vivos y con un problema de estado (dormido, envenenado…).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cresselia.</dd></dl></li>
+<li><h3>Shaymin</h3><p class="sitio">Ruta 104</p><dl><dt>Ocultos</dt><dd>Todo de tipo Planta.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Arceus</h3><p class="sitio">Cueva Cambiante</p><dl><dt>Ocultos</dt><dd>Llevar un solo Pokémon: Bidoof al nivel 100. Pide también un paso previo que no hemos identificado.</dd><dt>Visibles</dt><dd>Ser campeón, haber entrado en el Frente Batalla y otro requisito que no hemos identificado.</dd></dl></li>
+<li><h3>Victini</h3><p class="sitio">Ciudad Portual</p><dl><dt>Ocultos</dt><dd>Todo de tipo Fuego y tener 1.000.000 ¥.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Cobalion</h3><p class="sitio">Ruta 115</p><dl><dt>Ocultos</dt><dd>Todo de Teselia (5.ª generación) y de tipo Acero.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Terrakion</h3><p class="sitio">Ruta 111</p><dl><dt>Ocultos</dt><dd>Todo de Teselia (5.ª generación) y de tipo Roca.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Virizion</h3><p class="sitio">Ruta 123</p><dl><dt>Ocultos</dt><dd>Todo de Teselia (5.ª generación) y de tipo Planta.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Tornadus</h3><p class="sitio">Ruta 119</p><dl><dt>Ocultos</dt><dd>Todo de Teselia (5.ª generación) y de tipo Volador.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Thundurus</h3><p class="sitio">Ruta 119</p><dl><dt>Ocultos</dt><dd>Todo de Teselia (5.ª generación) y de tipo Eléctrico.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Landorus</h3><p class="sitio">Ruta 123</p><dl><dt>Ocultos</dt><dd>Todo de Teselia (5.ª generación) y de tipo Tierra. Además, un contador del juego debe llegar a 100 y no sabemos cuál es.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Reshiram</h3><p class="sitio">Pilar Celeste</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Rayquaza. Haber entrado en el Frente Batalla. Todo de Teselia (5.ª generación) e ir con el personaje N.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Rayquaza. Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Zekrom</h3><p class="sitio">Pilar Celeste</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Rayquaza. Haber entrado en el Frente Batalla. Todo de Teselia (5.ª generación) e ir con el personaje N.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Rayquaza. Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Kyurem</h3><p class="sitio">Cueva Cardumen</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Reshiram y a Zekrom. Todo de Teselia (5.ª generación).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Reshiram y a Zekrom.</dd></dl></li>
+<li><h3>Keldeo</h3><p class="sitio">Zona Safari</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cobalion, Terrakion y a Virizion. Cobalion, Terrakion y Virizion los tres primeros, por ese orden, y los demás de Teselia y de tipo Agua.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cobalion, Terrakion y a Virizion.</dd></dl></li>
+<li><h3>Meloetta</h3><p class="sitio">Ciudad Férrica</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todos con Canto.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Genesect</h3><p class="sitio">Ciudad Férrica (en un edificio)</p><dl><dt>Ocultos</dt><dd>Todos Pokémon fósiles.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Articuno de Galar</h3><p class="sitio">Ruta 113</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Articuno. Articuno el primero y los demás de tipo Psíquico.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Articuno.</dd></dl></li>
+<li><h3>Zapdos de Galar</h3><p class="sitio">Ruta 110</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Zapdos. Zapdos el primero y los demás de tipo Lucha.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Zapdos.</dd></dl></li>
+<li><h3>Moltres de Galar</h3><p class="sitio">Ruta 113</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Moltres. Moltres el primero y los demás de tipo Siniestro.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Moltres.</dd></dl></li>
+<li><h3>Enamorus</h3><p class="sitio">Ciudad Colosalia (en un edificio)</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todos con Atracción.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Xerneas</h3><p class="sitio">Zona Safari</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Kalos (6.ª generación) e ir con uno de los dos personajes de Kalos.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Yveltal</h3><p class="sitio">Monte Pírico</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Kalos (6.ª generación) e ir con uno de los dos personajes de Kalos.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Zygarde</h3><p class="sitio">Cueva Taller</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Xerneas y a Yveltal. Todo de Kalos (6.ª generación).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Xerneas y a Yveltal.</dd></dl></li>
+<li><h3>Diancie</h3><p class="sitio">Cueva Granito</p><dl><dt>Ocultos</dt><dd>Todos Carbink.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Hoopa</h3><p class="sitio">Nao Abandonada</p><dl><dt>Ocultos</dt><dd>Todos con Ladrón.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Volcanion</h3><p class="sitio">Pueblo Lavacalda</p><dl><dt>Ocultos</dt><dd>Todos con Escaldar.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Código Cero <small>(Type: Null)</small></h3><p class="sitio">Guarida Aqua</p><dl><dt>Ocultos</dt><dd>Todos legendarios.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Tapu Koko</h3><p class="sitio">Ciudad Malvalona</p><dl><dt>Ocultos</dt><dd>Haber ganado a Elio. Todos con Campo Eléctrico.</dd><dt>Visibles</dt><dd>Haber ganado a Elio.</dd></dl></li>
+<li><h3>Tapu Lele</h3><p class="sitio">Ciudad Algaria</p><dl><dt>Ocultos</dt><dd>Haber ganado a Elio. Todos con Campo Psíquico.</dd><dt>Visibles</dt><dd>Haber ganado a Elio.</dd></dl></li>
+<li><h3>Tapu Bulu</h3><p class="sitio">Pueblo Verdegal</p><dl><dt>Ocultos</dt><dd>Haber ganado a Elio. Todos con Campo de Hierba.</dd><dt>Visibles</dt><dd>Haber ganado a Elio.</dd></dl></li>
+<li><h3>Tapu Fini</h3><p class="sitio">Arrecípolis</p><dl><dt>Ocultos</dt><dd>Haber ganado a Elio. Todos con Campo de Niebla.</dd><dt>Visibles</dt><dd>Haber ganado a Elio.</dd></dl></li>
+<li><h3>Cosmog</h3><p class="sitio">Sitio sin localizar</p><dl><dt>Ocultos</dt><dd>Decidueye, Incineroar y Primarina los tres primeros, por ese orden, los demás de Alola (7.ª generación) e ir con Elio o Selene.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Nihilego</h3><p class="sitio">Bajo el agua</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Roca o Veneno.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Buzzwole</h3><p class="sitio">Ruta 120</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Bicho o Lucha.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Pheromosa</h3><p class="sitio">Ruta 111</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Bicho o Lucha.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Xurkitree</h3><p class="sitio">Sitio sin localizar</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Eléctrico.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Celesteela</h3><p class="sitio">Ciudad Algaria</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Acero o Volador.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Kartana</h3><p class="sitio">Ruta 102</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Planta o Acero.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Guzzlord</h3><p class="sitio">Nao Abandonada</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Siniestro o Dragón.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Stakataka</h3><p class="sitio">Cueva Ancestral</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Roca o Acero.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Blacephalon</h3><p class="sitio">Senda Ígnea</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cosmog. Uno de la familia de Cosmog el primero y los demás de Alola y de tipo Fuego o Fantasma.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cosmog.</dd></dl></li>
+<li><h3>Poipole</h3><p class="sitio">Cascada Meteoro</p><dl><dt>Ocultos</dt><dd>Todo de Alola (7.ª generación) y de tipo Veneno.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Necrozma</h3><p class="sitio">Isla Origen</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Deoxys y a los ultraentes. Todos ultraentes o legendarios de Alola.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Deoxys y a los ultraentes.</dd></dl></li>
+<li><h3>Magearna</h3><p class="sitio">Ruta 114 (en una casa)</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla y haber hablado con Aredia. Todos de la familia de Klink.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla y haber hablado con Aredia.</dd></dl></li>
+<li><h3>Marshadow</h3><p class="sitio">Sitio sin localizar</p><dl><dt>Ocultos</dt><dd>Todo de tipo Fantasma.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Zeraora</h3><p class="sitio">Ruta 103</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Alola (7.ª generación) y de tipo Eléctrico.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Meltan</h3><p class="sitio">Gruta Desértica</p><dl><dt>Ocultos</dt><dd>Todo de tipo Acero.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Zacian</h3><p class="sitio">Frente Batalla</p><dl><dt>Ocultos</dt><dd>Todo de Galar (8.ª generación) e ir con Víctor o Gloria.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Zamazenta</h3><p class="sitio">Frente Batalla</p><dl><dt>Ocultos</dt><dd>Todo de Galar (8.ª generación) e ir con Víctor o Gloria.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Eternatus</h3><p class="sitio">Cueva Taller</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Zacian y a Zamazenta. Todo de Galar (8.ª generación).</dd><dt>Visibles</dt><dd>Haberte enfrentado a Zacian y a Zamazenta.</dd></dl></li>
+<li><h3>Kubfu</h3><p class="sitio">Ruta 116</p><dl><dt>Ocultos</dt><dd>Todo de tipo Lucha.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Zarude</h3><p class="sitio">Bosque Petalia</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Celebi. Celebi el primero y los demás de tipo Planta.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Celebi.</dd></dl></li>
+<li><h3>Regieleki</h3><p class="sitio">Ruinas Desierto, Cueva Insular o Tumba Antigua</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Regirock, Regice y a Registeel. Regirock, Regice y Registeel los tres primeros, por ese orden, y los demás de tipo Eléctrico.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Regirock, Regice y a Registeel.</dd></dl></li>
+<li><h3>Regidrago</h3><p class="sitio">Ruinas Desierto, Cueva Insular o Tumba Antigua</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Regirock, Regice y a Registeel. Regirock, Regice y Registeel los tres primeros, por ese orden, y los demás de tipo Dragón.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Regirock, Regice y a Registeel. En este modo, también a Regieleki.</dd></dl></li>
+<li><h3>Glastrier</h3><p class="sitio">Cueva Cardumen</p><dl><dt>Ocultos</dt><dd>Todo de Galar (8.ª generación) y de tipo Hielo.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Spectrier</h3><p class="sitio">Monte Pírico</p><dl><dt>Ocultos</dt><dd>Todo de Galar (8.ª generación) y de tipo Fantasma.</dd><dt>Visibles</dt><dd>Ser campeón.</dd></dl></li>
+<li><h3>Calyrex</h3><p class="sitio">Ruta 116</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Glastrier y a Spectrier. Glastrier el primero, Spectrier el segundo y los demás de Galar y de tipo Psíquico.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Glastrier y a Spectrier.</dd></dl></li>
+<li><h3>Wo-Chien</h3><p class="sitio">Bosque Petalia</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Paldea (9.ª generación) y de tipo Planta.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Chien-Pao</h3><p class="sitio">Cueva Cardumen</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Paldea (9.ª generación) y de tipo Hielo.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Ting-Lu</h3><p class="sitio">Ruta 111</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Paldea (9.ª generación) y de tipo Tierra.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Chi-Yu</h3><p class="sitio">Guarida Magma</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de Paldea (9.ª generación) y de tipo Fuego.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Koraidon</h3><p class="sitio">Ruta 110</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Cyclizar el primero y los demás, Paradojas del pasado.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Miraidon</h3><p class="sitio">Ruta 110</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Cyclizar el primero y los demás, Paradojas del futuro.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla y haberte enfrentado a Koraidon.</dd></dl></li>
+<li><h3>Ondulagua <small>(Walking Wake)</small></h3><p class="sitio">Zona Safari</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Suicune. Suicune el primero y los demás, Paradojas del pasado.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Suicune.</dd></dl></li>
+<li><h3>Flamariete <small>(Gouging Fire)</small></h3><p class="sitio">Senda Ígnea</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Entei. Entei el primero y los demás, Paradojas del pasado.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Entei.</dd></dl></li>
+<li><h3>Electrofuria <small>(Raging Bolt)</small></h3><p class="sitio">Zona Safari</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Raikou. Raikou el primero y los demás, Paradojas del pasado.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Raikou.</dd></dl></li>
+<li><h3>Ferroverdor <small>(Iron Leaves)</small></h3><p class="sitio">Zona Safari</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Virizion. Virizion el primero y los demás, Paradojas del futuro.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Virizion.</dd></dl></li>
+<li><h3>Ferromole <small>(Iron Boulder)</small></h3><p class="sitio">Zona Safari</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Terrakion. Terrakion el primero y los demás, Paradojas del futuro.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Terrakion.</dd></dl></li>
+<li><h3>Ferrotesta <small>(Iron Crown)</small></h3><p class="sitio">Ruta 114</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Cobalion. Cobalion el primero y los demás, Paradojas del futuro.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Cobalion.</dd></dl></li>
+<li><h3>Okidogi</h3><p class="sitio">Ruta 121</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de tipo Veneno y todos con Tóxico.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Munkidori</h3><p class="sitio">Ruta 104</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de tipo Veneno y todos con Tóxico.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Fezandipiti</h3><p class="sitio">Ruta 114</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todo de tipo Veneno y todos con Tóxico.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Ogerpon</h3><p class="sitio">Ruta 103</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Okidogi, Munkidori y a Fezandipiti. Okidogi, Munkidori y Fezandipiti los tres primeros, por ese orden, y los demás de tipo Planta.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Okidogi, Munkidori y a Fezandipiti.</dd></dl></li>
+<li><h3>Terapagos</h3><p class="sitio">Cueva Ancestral</p><dl><dt>Ocultos</dt><dd>Haber entrado en el Frente Batalla. Todos con Teraexplosión.</dd><dt>Visibles</dt><dd>Haber entrado en el Frente Batalla.</dd></dl></li>
+<li><h3>Pecharunt</h3><p class="sitio">Monte Pírico</p><dl><dt>Ocultos</dt><dd>Haberte enfrentado a Okidogi, Munkidori y a Fezandipiti. Todos con la habilidad Cadena Tóxica y llevando un mochi.</dd><dt>Visibles</dt><dd>Haberte enfrentado a Okidogi, Munkidori y a Fezandipiti.</dd></dl></li>
+  </ul>
+  <p class="ayuda">Sacado del código del juego (Quetzal en español, Alpha 9). No hemos probado cada equipo uno a uno. Rayquaza, Groudon, Kyogre, Regirock, Regice, Registeel, Mew, Deoxys y Celebi no están en la lista: van por otro camino.</p>
+  <p><a href="./">Volver a la página del juego</a></p>
+</main>
+<script>
+const llano = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const filas = [...document.querySelectorAll('#lista li')].map(li => [li, llano(li.textContent)])
+document.getElementById('busca').oninput = e => {
+  const p = llano(e.target.value).split(/\s+/).filter(Boolean)
+  let n = 0
+  for (const [li, t] of filas) if (!(li.hidden = !p.every(x => t.includes(x)))) n++
+  document.getElementById('nada').hidden = n > 0
+}
+</script>
+</body>
+</html>

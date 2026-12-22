@@ -222,6 +222,14 @@ local function legendarios()
 end
 local puesto, familias, fosil, legend
 callbacks:add("frame", function() if not puesto and MPCompat.Skins then familias = repetidos() fosil = fosiles() legend = legendarios() puesto = ajustar() end end)
+-- Al empezar un combate de legendario se avisa a la pagina, para que deje de guardar sola
+local conLegendario = false
+callbacks:add("frame", function()
+  if emu:currentFrame() % 10 ~= 0 then return end
+  local ahora = IsInMenu() == 2 and emu:read32(0x2022FBC) & 0x2400 ~= 0
+  if ahora and not conLegendario then _log("@legendario") end
+  conLegendario = ahora
+end)
 function MPLegendariosVer() return tostring(legend) end
 function MPFosilesVer() return tostring(fosil) end
 function MPFamiliasVer() return tostring(familias) end

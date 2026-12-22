@@ -324,7 +324,7 @@ function copiaGuardada() {
   return M.HEAPU8.slice(d, d + n)
 }
 const iguales = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true }
-let dudosa, nuzAhora, guardadaA = 0
+let dudosa, nuzAhora, guardadaA = 0, enPausa = false              // enPausa: hubo un combate de legendario y desde entonces solo guarda el jugador
 function conEso() {                                          // lo que acompana a la partida: rivales ganados ayudando, y la lista del Nuzlocke
   const r = {}
   try { r.hechos = M.FS.readFile('hechos.txt') } catch {}
@@ -339,12 +339,12 @@ async function apuntar(s, eso) {
   try { foto = lienzo.canvas.toDataURL('image/webp', .8) } catch {}
   try { await partidas.apuntar({sav: s, ...eso}, {sala: codigo, cuando: Date.now(), ...(con && {con}), ...(foto && {foto})}); guardadaA = Date.now(); verGuardada() } catch (e) { console.error(e); $('guardada').textContent = '¡No se ha podido guardar! Descarga la partida.' }
 }
-const verGuardada = () => { if (guardadaA) { const m = Math.floor((Date.now() - guardadaA) / 60000); $('guardada').textContent = m ? `Guardada hace ${m} min` : 'Guardada' } }
+const verGuardada = () => { if (enPausa) { $('guardada').textContent = 'Legendario: guarda tú'; return } if (guardadaA) { const m = Math.floor((Date.now() - guardadaA) / 60000); $('guardada').textContent = m ? `Guardada hace ${m} min` : 'Guardada' } }
 async function vigilarPartida() {                            // si la guarda el desde el menu del juego: cuando lleva dos vueltas sin cambiar
   const s = copiaGuardada()
   if (iguales(sav, s)) { dudosa = null; return }
   if (!iguales(dudosa, s)) { dudosa = s; return }
-  sav = s; dudosa = null
+  sav = s; dudosa = null; enPausa = false
   if (!s.every(x => x === 255)) await apuntar(s, conEso())
 }
 // Ademas se guarda sola cada minuto, cuando el jugador esta por el mapa sin nada a medias (lo hace guarda.js aparte, sin parar el juego)
@@ -357,29 +357,31 @@ function prepararGuarda(juego) {
     if (d.error) console.warn('guarda', d.error)
     if (!pedida) return
     const p = pedida; pedida = null
-    if (d.sav) apuntar(d.sav, p.eso).then(() => p.si(d.sav)); else p.si(null)
+    if (d.sav && p.apunta) apuntar(d.sav, p.eso).then(() => p.si(d.sav)); else p.si(d.sav || null)
   }
   const copia = juego.slice(), f = tipo === 'MURCIA' && pregunta('MPPareja and MPPareja.guardarMapa and (MPPareja.guardarMapa .. "," .. MPPareja.guardarTodo)')
   ayudante.postMessage({rom: copia, tipo, funciones: f && f !== 'nil' ? f.split(',').map(Number) : null}, [copia.buffer])         // Murcia: las dice su ficha
 }
 let dicho = ''
 const pregunta = s => { dicho = ''; lua('_log("@dice "..tostring(' + s + '))'); return dicho }
-function guardarAhora() {                                    // la partida de este momento, o null si ahora no se puede
+function guardarAhora(apunta = true) {                       // la partida de este momento, o null si ahora no se puede
   if (!ayudante || !jugando) return Promise.resolve(null)
-  if (pedida) return pedida.fin
+  if (pedida) { if (apunta) pedida.apunta = true; return pedida.fin }
   const cb = +pregunta('Duo.momento()')
   if (!cb) return Promise.resolve(null)
-  const estado = M.FS.readFile('momento'), p = pedida = {eso: conEso()}
+  const estado = M.FS.readFile('momento'), p = pedida = {eso: conEso(), apunta}
   p.fin = new Promise(si => { p.si = si })
   ultima = Date.now()
   ayudante.postMessage({estado, cb}, [estado.buffer])
   return p.fin
 }
-setInterval(() => { if (!jugando) return; verGuardada(); if (Date.now() - ultima > 60000) guardarAhora() }, 1000)
-addEventListener('visibilitychange', () => { if (document.hidden && jugando && Date.now() - ultima > 5000) guardarAhora() })
+setInterval(() => { if (!jugando) return; verGuardada(); if (!enPausa && Date.now() - ultima > 60000) guardarAhora() }, 1000)
+addEventListener('visibilitychange', () => { if (document.hidden && jugando && !enPausa && Date.now() - ultima > 5000) guardarAhora() })
 $('salvar').onclick = async () => {
   $('salvar').blur()
-  orden('@aviso ' + (await guardarAhora() ? 'Partida guardada.' : ayudante ? 'Ahora no se puede: sal al mapa, sin menús ni combates, y prueba otra vez.' : 'Con esta versión del juego, guarda desde el menú del propio juego.'))
+  const bien = await guardarAhora()
+  if (bien) { enPausa = false; verGuardada() }
+  orden('@aviso ' + (bien ? 'Partida guardada.' : ayudante ? 'Ahora no se puede: sal al mapa, sin menús ni combates, y prueba otra vez.' : 'Con esta versión del juego, guarda desde el menú del propio juego.'))
 }
 function bajar(s) {
   const a = document.createElement('a')
@@ -388,7 +390,7 @@ function bajar(s) {
 }
 $('bajar').onclick = async () => {
   $('bajar').blur()
-  let s = await guardarAhora()
+  let s = await guardarAhora(!enPausa)                       // en pausa se descarga, pero no pisa la guardada
   if (!s) {
     s = (await partidas.datos())?.sav
     if (!s) { orden('@aviso Todavía no hay nada guardado. Sal al mapa y prueba otra vez.'); return }
@@ -461,6 +463,7 @@ function orden(t) {                                          // avisos de los gu
   else if (t.startsWith('@equipo')) { const s = t.slice(8); miEquipoTxt = s; equipoCapa(s); if (puesto && ws?.readyState === 1) ws.send(JSON.stringify({t: 'equipo', s})) }      // y a la sala, para las capas de los demas
   else if (t.startsWith('@tw')) twitch.oye(t)
   else if (t.startsWith('@reto')) avisoReto(t)
+  else if (t === '@legendario') { enPausa = true; verGuardada(); orden('@aviso ¡Legendario! Ya no se guarda solo. Cuando acabes, guarda tú con «Guardar» o desde el menú del juego.') }
   else if (t.startsWith('@unirse')) avisoUnirse(t)
   else if (t.startsWith('@trato ')) avisoTrato(t)
   else if (t === '@huir') cuadro('¿Os rendís? Ganará el otro equipo', [['No, seguimos', '', () => cuadro()], ['Sí, nos rendimos', '', () => { lua('Duo.elegir(3)'); cuadro() }]], () => cuadro())
