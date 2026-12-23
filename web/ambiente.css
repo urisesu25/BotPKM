@@ -1,0 +1,19 @@
+/* Fondo, Poké Balls y música de las páginas de fuera del juego. Al empezar a jugar se quita todo. */
+#ambiente{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#0d1420;pointer-events:none}
+#ambiente::before{content:"";position:absolute;inset:-3%;background:url(fondo.webp) center/cover no-repeat;animation:paseo 50s ease-in-out infinite alternate}
+#ambiente::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,14,28,.5),rgba(10,14,28,.78))}
+#ambiente img{position:absolute;bottom:-80px;z-index:1;opacity:0;animation:subir linear infinite}
+@keyframes paseo{from{transform:scale(1) translate(-1%,0)}to{transform:scale(1.06) translate(1%,-1%)}}
+@keyframes subir{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:.55}85%{opacity:.45}100%{transform:translate(var(--dx),-118vh) rotate(var(--giro));opacity:0}}
+body.fuera{background:#0d1420}
+body.fuera section{background:rgba(27,39,51,.9);border:1px solid rgba(255,255,255,.08);box-shadow:0 8px 26px rgba(0,0,0,.35)}
+body.fuera h1{color:var(--a);text-shadow:0 2px 0 #7a2018,0 4px 18px rgba(0,0,0,.7)}
+body.fuera .lema{color:#fff;text-shadow:0 1px 6px #000}
+body.fuera main>.ayuda,body.fuera main>p,body.fuera footer{text-shadow:0 1px 5px #000;color:#dfe7ed}
+body.fuera button:not(:disabled){transition:transform .15s,filter .15s}body.fuera button:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.08)}
+#musica{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;min-height:44px;border:2px solid var(--a);border-radius:22px;background:rgba(20,30,44,.94);color:var(--a);box-shadow:0 4px 15px rgba(0,0,0,.5)}
+body.fuera{padding-bottom:64px}
+@media(max-width:700px) and (orientation:portrait){#ambiente::before{background-image:url(fondo-movil.webp)}}
+@media(prefers-reduced-motion:reduce){#ambiente::before{animation:none}#ambiente img{display:none}}
+#musica.suena{background:var(--a);color:#1d1600}
+@media(max-width:700px){#musica{left:auto;right:12px;width:46px;height:46px;padding:0;border-radius:50%;font-size:20px}#musica span{display:none}}
