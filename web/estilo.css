@@ -48,7 +48,7 @@ dialog{background:var(--p);color:var(--t);border:1px solid #45586a;border-radius
 .partida.mio{background:var(--a);color:#1d1600}.partida img{width:96px;aspect-ratio:3/2;border-radius:6px;flex:none;image-rendering:pixelated}.partida small{display:block;font-weight:400}#partidas .fila button{padding:6px 12px;font-size:14px}
 #turno{position:absolute;top:8px;right:8px;margin:0;background:#16202ae6;border-radius:8px;padding:6px 12px;font-size:14px}
 #ventanaTwitch { width: min(560px, 94vw) }
-#ventanaTwitch h3 { margin: 1.1em 0 .4em }
+#ventanaTwitch h3 { margin: 1.1em 0 .4em } #twPC ol { padding-left: 20px; margin: 0 } #twPC li { margin: 6px 0 }
 .twLista > div { display: grid; grid-template-columns: auto 1fr 6.5rem auto; gap: .6rem; align-items: center; padding: .25rem .5rem; border-left: 4px solid #4caf6d; margin: .3rem 0 }
 .twLista > .mala { border-color: #e0574c }
 .twLista label { margin: 0 }

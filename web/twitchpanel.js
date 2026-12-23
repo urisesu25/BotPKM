@@ -85,6 +85,14 @@ const v = el('dialog', {id: 'ventanaTwitch'}, el('h2', {textContent: 'Canjes de 
   el('h3', {textContent: 'Tu equipo en pantalla (Nuzlocke Overlay)'}),
   el('p', {className: 'ayuda'}, el('a', {href: 'https://github.com/pokejgameryt-ship-it/nuzlocke-overlay', target: '_blank', rel: 'noopener', textContent: 'Nuzlocke Overlay'}), ' es un programa aparte que enseña tu equipo en OBS. Elige aquí un archivo .sav y después ese mismo archivo en el programa: la web lo pone al día cada vez que se guarda la partida. No uses un archivo con una partida que quieras conservar: se escribe encima. Ese programa no entiende las partidas de Quetzal.'),
   el('div', {className: 'fila'}, $.archivo = el('button', {className: 'suave'}), $.copia = el('span')),
+  $.pc = el('section', {id: 'twPC', hidden: true}, el('h3', {textContent: '¿Juegas al Murcia de ordenador (Game.exe)?'}),
+    el('p', {className: 'ayuda', textContent: 'Ese no se abre en esta página, así que los canjes se ponen en el propio juego:'}),
+    el('ol', {}, el('li', {}, 'Instala ', el('a', {href: 'https://nodejs.org/es', target: '_blank', rel: 'noopener', textContent: 'Node.js'}), ' (solo la primera vez).'),
+      el('li', {}, el('a', {href: 'twitch-pc.zip', download: '', textContent: 'Descarga Twitch para tu juego (.zip)'}), ' y descomprímelo entero.'),
+      el('li', {}, 'Abre ', el('b', {textContent: 'Instalar Twitch.bat'}), ' y elige la carpeta de tu juego.'),
+      el('li', {}, 'Juega abriendo ', el('b', {textContent: 'Jugar con Twitch.bat'}), ', que estará en esa carpeta. Deja abierta la ventana negra.'),
+      el('li', {textContent: 'La primera vez, esa ventana te da un código y un enlace para conectar tu canal. También enseña el enlace para OBS.'})),
+    el('p', {className: 'ayuda', textContent: 'Para jugar con amigos, elige la carpeta «Pokemon Murcia con amigos». Sirve también para otros juegos de ordenador hechos con Pokémon Essentials que usen mkxp; si el tuyo no vale, el instalador te lo dice.'})),
   el('div', {className: 'fila'}, $.cerrar = el('button', {textContent: 'Listo'})))
 v.setAttribute('aria-label', 'Canjes de Twitch')
 v.addEventListener('keydown', e => e.stopPropagation())       // al escribir un precio no se mueve el personaje
@@ -100,7 +108,7 @@ $.copiar.onclick = async () => {
   try { await navigator.clipboard.writeText(t); $.copiar.textContent = 'Copiado' } catch { prompt('Copia este enlace:', t) }
   setTimeout(() => { $.copiar.textContent = 'Copiar enlace para OBS' }, 2000)
 }
-const abrir = () => { pintar(); v.showModal() }
+const abrir = () => { $.pc.hidden = document.getElementById('cualJuego').value !== 'MURCIA'; pintar(); v.showModal() }
 const boton = () => el('button', {className: 'suave', textContent: 'Twitch', onclick: e => { e.currentTarget.blur(); abrir() }})
 document.getElementById('cambiarTeclas2').after(' ', Object.assign(boton(), {textContent: 'Canjes de Twitch'}))
 document.getElementById('cambiarTeclas').after(boton())

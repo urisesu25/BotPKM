@@ -61,7 +61,9 @@ try {
   $mod = Join-Path $Destino 'juntos'
   [void](New-Item -ItemType Directory -Force $mod)
   Copy-Item (Join-Path $aqui 'juntos\*') $mod -Force
-  [IO.File]::WriteAllText((Join-Path $Destino 'mkxp.json'), "{`r`n    `"preloadScript`": [`"juntos/carga.rb`"]`r`n}`r`n")
+  # Si tu juego ya lleva los añadidos de Twitch, teclas o guardado seguro, siguen funcionando en la copia
+  $carga = @('juntos/carga.rb') + @('Twitch/twitch.rb', 'Teclas/teclas.rb', 'Guardado/guardado.rb' | Where-Object { Test-Path -LiteralPath (Join-Path $Destino $_) })
+  [IO.File]::WriteAllText((Join-Path $Destino 'mkxp.json'), "{`r`n    `"preloadScript`": [" + (($carga | ForEach-Object { "`"$_`"" }) -join ', ') + "]`r`n}`r`n")
   New-Skins $Destino
   # La partida: se copia una vez. La tuya de siempre se queda donde está
   $guardadas = Join-Path $env:USERPROFILE 'Saved Games'

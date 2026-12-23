@@ -99,6 +99,26 @@ module Juntos
       p.instance_variable_set("@juntos_caido", true)
     end
 
+    # Con los canjes de Twitch: en Nuzlocke, revivir levanta de verdad a un caído, y a quien mata un espectador cae para siempre
+    def enganchar_twitch
+      return unless defined?(TwitchCanjes)
+      k = class << TwitchCanjes; self; end
+      k.class_eval do
+        alias_method :juntos_vida, :c_vida
+        def c_vida(n, dato, quien)
+          p = Juntos.nuzlocke? && $Trainer.party.find { |x| x && !x.isEgg? && x.hp <= 0 }
+          if p then p.instance_variable_set("@juntos_caido", nil); p.juntos_hp = 0 end   # puede tener PS de un Centro Pokémon por debajo
+          juntos_vida(n, dato, quien)
+        end
+        alias_method :juntos_matar, :c_matar
+        def c_matar(n, dato, quien)
+          juntos_matar(n, dato, quien)
+          p = $Trainer.party.find { |x| x && x.personalID.to_s == dato }
+          Juntos.cae(p) if p && p.hp <= 0
+        end
+      end
+    end
+
     # -------------------------------------------------- Cápsula Maestra
     def habilidad_nueva(sp); t = regla("capsulas"); t && t[sp]; end
     def capsula
@@ -128,6 +148,7 @@ module Juntos
     end
 
     def enganchar_reglas
+      enganchar_twitch
       PokeBattle_Pokemon.class_eval do
         alias juntos_hp hp
         alias juntos_hp= hp=
