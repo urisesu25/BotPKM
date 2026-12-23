@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juegos de ordenador en el móvil</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="ambiente.css">
+<style>
+#entrada{max-width:760px;margin:0 auto;padding:28px 20px 60px}#entrada section{margin:16px 0}
+.juego{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.25)}.juego b{flex:1 1 200px;font-size:18px}
+.juego .jugar{flex:0 0 auto;min-width:110px}#progreso{width:100%;height:14px}input[type=file]{display:none}
+#partidaVista canvas{image-rendering:auto!important;aspect-ratio:4/3;background:#000}
+</style>
+</head>
+<body>
+<main id="entrada">
+  <h1>Juegos de ordenador, también en el móvil</h1>
+  <p class="lema">Pokémon Murcia, Ópalo y Añil dentro del navegador, sin instalar nada.</p>
+  <section id="misJuegos" hidden><h2>Tus juegos</h2><div id="lista"></div></section>
+  <section>
+    <h2>Añadir un juego</h2>
+    <p>Esta página no trae ningún juego: tienes que poner el tuyo. Se queda guardado en este dispositivo y no se envía a ningún sitio.</p>
+    <div class="fila"><button id="ponerZip">Elegir el .zip del juego</button><button id="ponerCarpeta" class="suave">Elegir la carpeta</button></div>
+    <input type="file" id="zip" accept=".zip,application/zip"><input type="file" id="carpeta" webkitdirectory multiple>
+    <progress id="progreso" max="1" value="0" hidden></progress>
+    <p id="aviso" role="status"></p>
+    <p class="ayuda">Ocupa entre 600 MB y 1 GB. Si solo lo tienes en el ordenador, comprime la carpeta del juego en .zip y pásala al móvil.</p>
+  </section>
+  <p><a href="./">Volver a la página principal</a></p>
+<footer>Motor: <a href="https://github.com/mkxp-z/mkxp-z">mkxp-z</a> (licencia GPL 2.0) sobre RetroArch, en la versión para navegador de <a href="https://github.com/white-axe/mkxp-z-libretro-emscripten">white-axe</a>. Esta página no incluye ningún juego.</footer>
+</main>
+<main id="partidaVista" hidden>
+  <div id="marco"><canvas id="pantalla" width="512" height="384"></canvas><p id="cartel" role="status" hidden></p></div>
+  <button id="plegar" class="suave" aria-label="Ocultar el menú" aria-expanded="true">▲</button>
+  <div id="barra"><span id="quien"></span><button id="sacar" class="suave">Sacar la partida</button><button id="silencio" class="suave">Silenciar</button><button id="grande" class="suave">Pantalla completa</button><button id="salir" class="suave">Salir</button></div>
+  <p id="teclas">Moverse: flechas · Botón A: X · Botón B: Z · START: Intro · SELECT: Retroceso · L: A · R: S</p>
+  <div id="mando">
+    <button class="pieza hombro" data-g="l" data-k="9">L</button>
+    <button class="pieza x2" data-g="x2" data-k="10" aria-label="Acelerar">⏩ x2</button>
+    <button class="pieza hombro" data-g="r" data-k="8">R</button>
+    <div class="pieza cruz" data-g="cruz" role="group" aria-label="Cruceta"><i></i><i></i></div>
+    <div class="pieza ab" data-g="ab"><button class="b" data-k="1">B</button><button class="a" data-k="0">A</button></div>
+    <div class="pieza selst" data-g="ss"><button data-k="2">SELECT</button><button data-k="3">START</button></div>
+    <button id="ajusteMando" aria-label="Ajustar los botones">⚙</button>
+    <button id="finMover" hidden>Listo</button>
+  </div>
+</main>
+<dialog id="ventanaTexto" aria-labelledby="tituloTexto"><form method="dialog">
+  <h2 id="tituloTexto"></h2><input id="texto" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" aria-labelledby="tituloTexto"><div class="fila"><button id="textoListo">Listo</button></div>
+</form></dialog>
+<dialog id="ventanaMando" aria-labelledby="tituloMando">
+  <h2 id="tituloMando">Ajustar los botones</h2>
+  <label class="ajuste">Tamaño <input type="range" id="mTam" min="70" max="150" step="5"><span id="mTamVer"></span></label>
+  <label class="ajuste">Transparencia <input type="range" id="mOpa" min="30" max="100" step="5"><span id="mOpaVer"></span></label>
+  <label class="ajuste"><input type="checkbox" id="mZurdo"> Cruceta a la derecha y A/B a la izquierda</label>
+  <label class="ajuste"><input type="checkbox" id="mVibra"> Vibrar al pulsar</label>
+  <p class="ayuda">Con «Mover los botones» puedes arrastrar cada uno a donde quieras. Se guarda en este móvil.</p>
+  <div class="fila"><button id="mMover" class="suave">Mover los botones</button><button id="mDeSerie" class="suave">Como estaban</button><button id="mCerrar">Listo</button></div>
+</dialog>
+<script type="module" src="movil.js"></script>
+</body>
+</html>

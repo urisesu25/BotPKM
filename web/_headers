@@ -1,0 +1,10 @@
+/movil
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/movil.html
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/importar.js
+  Cross-Origin-Embedder-Policy: require-corp
+/motor/*
+  Cross-Origin-Embedder-Policy: require-corp
