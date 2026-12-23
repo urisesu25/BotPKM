@@ -8,7 +8,7 @@ Pokémon en equipo: hasta 12 amigos por el mismo mapa, desde el navegador. Los d
 - `servidor/`: las salas y el bot, para Cloudflare Workers con Durable Objects.
 - `fuente/`: el envoltorio en C del emulador y cómo compilarlo.
 
-- `murcia-pc/`: el modo juntos para el Pokémon Murcia original de ordenador (página `/murcia`). No incluye el juego; se instala sobre una copia del de cada uno.
+- `amigos-pc/`: el modo juntos para los juegos de ordenador Pokémon Murcia, Pokémon Ópalo y Pokémon Añil (página `/amigos`). No incluye los juegos; se instala sobre una copia del de cada uno.
 
 - `twitch-pc/`: los canjes de Twitch para juegos de ordenador de Pokémon Essentials con mkxp. `python empaquetar.py <puente.exe>` hace las dos descargas.
 

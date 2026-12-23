@@ -5,7 +5,7 @@ $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 # Por cada juego: su ficha, cómo se llama, un archivo que solo tiene él y dónde guarda la partida
 $JUEGOS = @(
   @{ Ficha = 'juego_murcia.rb'; Nombre = 'Murcia'; Bonito = 'Pokémon Murcia'; Prueba = 'Graphics\Characters\A-Blanca.png'; Partidas = (Join-Path $env:USERPROFILE 'Saved Games'); Archivos = 'Game.rxdata' }
-  @{ Ficha = 'juego_opalo.rb'; Nombre = 'Opalo'; Bonito = 'Pokémon Ópalo'; Prueba = 'Graphics\Characters\galaow.png'; Partidas = (Join-Path $env:USERPROFILE 'Saved Games'); Archivos = 'Game.rxdata' }
+  @{ Ficha = 'juego_opalo.rb'; Nombre = 'Opalo'; Bonito = 'Pokémon Ópalo'; Prueba = 'Graphics\Characters\galaow.png'; Partidas = (Join-Path $env:USERPROFILE 'Saved Games'); Archivos = 'Game*.rxdata' }
   @{ Ficha = 'juego_anil.rb'; Nombre = 'Anil'; Bonito = 'Pokémon Añil'; Prueba = 'Data\PluginScripts.rxdata'; Partidas = $env:APPDATA; Archivos = '*.rxdata' }
 ) | Where-Object { Test-Path -LiteralPath (Join-Path $aqui "juntos\$($_.Ficha)") }
 $NOMBRES = ($JUEGOS | ForEach-Object { $_.Bonito }) -join ', '
@@ -92,7 +92,7 @@ try {
   $tiene = (Test-Path -LiteralPath $suya) -and @(Get-ChildItem -LiteralPath $suya -File | Where-Object { $_.Name -like $J.Archivos }).Count -gt 0
   if ($viejo -ne $TITULO -and $partidas -and -not $tiene) {
     [void](New-Item -ItemType Directory -Force $suya); $partidas | Copy-Item -Destination $suya
-    $extra = "`n`nSe ha copiado tu partida. La de siempre sigue igual en tu juego normal."
+    $extra = "`n`nSe han copiado tus partidas. Las de siempre siguen igual en tu juego normal."
   }
   Show-Aviso "Listo. Abre Game.exe en:`n$Destino`n`nDentro del juego, abre el menú y elige «$(if ($J.Nombre -eq 'Anil') { 'Amigos' } else { 'Jugar juntos' })».$extra"
   if (-not $Callado) { Start-Process explorer.exe "`"$Destino`"" }

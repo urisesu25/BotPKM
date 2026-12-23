@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juegos de ordenador con amigos</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+#guia{max-width:900px;margin:0 auto;padding:32px 20px 60px}#guia ul,#guia ol{padding-left:20px}#guia li{margin:6px 0}
+#elegir{display:flex;flex-wrap:wrap;gap:10px}#elegir button{flex:1 1 180px;min-height:52px;font-size:17px;background:#33475a;color:var(--t)}#elegir button[aria-pressed=true]{background:var(--a);color:#1d1600}
+.bajar{display:inline-block;background:var(--a);color:#1d1600;font-weight:600;border-radius:8px;padding:10px 16px;text-decoration:none}
+</style>
+</head>
+<body>
+<main id="guia">
+  <h1>Juegos de ordenador con amigos</h1>
+  <p class="lema">Tu juego de siempre, en el mismo mapa que tus amigos.</p>
+  <section>
+    <h2>¿A qué jugáis?</h2>
+    <div id="elegir">
+      <button type="button" data-juego="murcia" aria-pressed="false">Pokémon Murcia</button>
+      <button type="button" data-juego="opalo" aria-pressed="false">Pokémon Ópalo</button>
+      <button type="button" data-juego="anil" aria-pressed="false">Pokémon Añil</button>
+    </div>
+    <p class="ayuda">Todos los de la sala tenéis que jugar al mismo. Hace falta un ordenador con Windows: en el móvil no funciona.</p>
+  </section>
+  <section class="juego" id="murcia">
+    <h2>Pokémon Murcia: cómo se juega con amigos</h2>
+    <ol>
+      <li>Ten ya instalado tu Pokémon Murcia. <b>Aquí no viene el juego</b>, solo lo que hace falta para jugar juntos. Deja 1 GB libre, porque se hace una copia aparte.</li>
+      <li><a class="bajar" href="murcia-con-amigos.zip" download>Descargar para Pokémon Murcia</a><br>Descomprime el archivo entero.</li>
+      <li>Abre <b>Instalar.bat</b> y elige la carpeta de tu juego, donde está Game.exe.</li>
+      <li>Se abrirá la carpeta nueva, «Pokemon Murcia con amigos». Abre ahí <b>Game.exe</b> y carga o empieza tu partida.</li>
+      <li>Abre el menú del juego y entra en <b>«Jugar juntos»</b>.</li>
+      <li>Uno elige <b>«Crear una sala»</b> y pasa el código. Los demás eligen <b>«Entrar con un código»</b>.</li>
+      <li>En «Cambiar de equipo», poneos en el mismo para luchar juntos.</li>
+    </ol>
+    <h3>Qué trae</h3>
+    <ul>
+      <li>Veros por el mapa y elegir entre 24 personajes en «Aspecto».</li>
+      <li>Unirte a los combates de tu equipo contra entrenadores. Siempre se pregunta antes.</li>
+      <li>Intercambiar o regalar Pokémon.</li>
+      <li>Retar a un amigo, 1 contra 1 o 2 contra 2.</li>
+      <li>Salas Nuzlocke y con Pokémon aleatorios.</li>
+      <li>La Cápsula Maestra, en Nueva Condomina: por 200.000 eliges una habilidad entre seis.</li>
+    </ul>
+    <h3>Ten en cuenta</h3>
+    <ul>
+      <li>Tu juego normal no se toca. Si ya tenías partida, se copia una vez; desde ahí, cada una sigue por su lado.</li>
+      <li>Es una primera versión: guarda a menudo.</li>
+    </ul>
+  </section>
+  <section class="juego" id="opalo">
+    <h2>Pokémon Ópalo: cómo se juega con amigos</h2>
+    <ol>
+      <li>Ten ya instalado tu Pokémon Ópalo. <b>Aquí no viene el juego</b>, solo lo que hace falta para jugar juntos. Deja 1 GB libre, porque se hace una copia aparte.</li>
+      <li><a class="bajar" href="opalo-con-amigos.zip" download>Descargar para Pokémon Ópalo</a><br>Descomprime el archivo entero.</li>
+      <li>Abre <b>Instalar.bat</b> y elige la carpeta de tu juego, donde está Game.exe.</li>
+      <li>Se abrirá la carpeta nueva, «Pokemon Opalo con amigos». Abre ahí <b>Game.exe</b> y carga o empieza tu partida.</li>
+      <li>Abre el menú del juego y entra en <b>«Jugar juntos»</b>.</li>
+      <li>Uno elige <b>«Crear una sala»</b> y pasa el código. Los demás eligen <b>«Entrar con un código»</b>.</li>
+      <li>En «Cambiar de equipo», poneos en el mismo para luchar juntos.</li>
+    </ol>
+    <h3>Qué trae</h3>
+    <ul>
+      <li>Veros por el mapa y elegir entre 22 personajes en «Aspecto».</li>
+      <li>Unirte a los combates de tu equipo contra entrenadores. Siempre se pregunta antes.</li>
+      <li>Intercambiar o regalar Pokémon.</li>
+      <li>Retar a un amigo.</li>
+      <li>Salas Nuzlocke y con Pokémon aleatorios.</li>
+      <li>La Cápsula Maestra, en el Centro Comercial: por 200.000 eliges una habilidad entre seis.</li>
+    </ul>
+    <h3>Ten en cuenta</h3>
+    <ul>
+      <li>Hecho con la versión 2.11.</li>
+      <li>Tu juego normal no se toca. Si ya tenías partida, se copia una vez; desde ahí, cada una sigue por su lado.</li>
+      <li>Es una primera versión: guarda a menudo.</li>
+    </ul>
+  </section>
+  <section class="juego" id="anil">
+    <h2>Pokémon Añil: cómo se juega con amigos</h2>
+    <ol>
+      <li>Ten ya instalado tu Pokémon Añil. <b>Aquí no viene el juego</b>, solo lo que hace falta para jugar juntos. Deja 1 GB libre, porque se hace una copia aparte.</li>
+      <li><a class="bajar" href="anil-con-amigos.zip" download>Descargar para Pokémon Añil</a><br>Descomprime el archivo entero.</li>
+      <li>Abre <b>Instalar.bat</b> y elige la carpeta de tu juego, donde está Game.exe.</li>
+      <li>Se abrirá la carpeta nueva, «Pokemon Anil con amigos». Abre ahí <b>Game.exe</b> y carga o empieza tu partida.</li>
+      <li>Abre el menú del juego y entra en <b>«Amigos»</b>.</li>
+      <li>Uno elige <b>«Crear una sala»</b> y pasa el código. Los demás eligen <b>«Entrar con un código»</b>.</li>
+      <li>En «Cambiar de equipo», poneos en el mismo para luchar juntos.</li>
+    </ol>
+    <h3>Qué trae</h3>
+    <ul>
+      <li>Veros por el mapa y elegir entre 24 personajes en «Aspecto».</li>
+      <li>Unirte a los combates de tu equipo contra entrenadores. Siempre se pregunta antes.</li>
+      <li>Intercambiar o regalar Pokémon.</li>
+      <li>Retar a un amigo, 1 contra 1.</li>
+    </ul>
+    <h3>Ten en cuenta</h3>
+    <ul>
+      <li>Hecho con la versión 4.14.</li>
+      <li>El Nuzlocke y el aleatorio son los del propio juego: se eligen al empezar la partida.</li>
+      <li>La Cápsula Maestra todavía no está en Añil.</li>
+      <li>Esta copia no se actualiza sola. Cuando salga una versión nueva, actualiza tu juego normal, cambia el nombre a la carpeta de la copia y pasa otra vez el instalador. La partida se conserva.</li>
+      <li>Tu juego normal no se toca. Si ya tenías partida, se copia una vez; desde ahí, cada una sigue por su lado.</li>
+      <li>Es una primera versión: guarda a menudo.</li>
+    </ul>
+  </section>
+  <section id="twitch">
+    <h2>Canjes de Twitch</h2>
+    <p>Tus espectadores cambian los puntos del canal por ayudas o faenas en tu partida. Solo te afectan a ti, no a tus amigos.</p>
+    <ol>
+      <li>Instala <a href="https://nodejs.org/es" target="_blank" rel="noopener">Node.js</a> (solo la primera vez).</li>
+      <li><a href="twitch-pc.zip" download>Descarga Twitch para tu juego (.zip)</a> y descomprímelo entero.</li>
+      <li>Abre <b>Instalar Twitch.bat</b> y elige la carpeta de tu juego. Para jugar con amigos, la que acaba en «con amigos».</li>
+      <li>Juega abriendo <b>Jugar con Twitch.bat</b>, que estará en esa carpeta. Deja abierta la ventana negra.</li>
+      <li>La primera vez, esa ventana te da un código y un enlace para conectar tu canal. También enseña el enlace para OBS.</li>
+    </ol>
+    <p class="ayuda">Sirve también para otros juegos de ordenador hechos con Pokémon Essentials que usen mkxp. Si el tuyo no vale, el instalador te lo dice.</p>
+  </section>
+  <p class="ayuda">Los programas no están firmados, así que Windows o el antivirus pueden avisar. El código está a la vista en <a href="https://github.com/urisesu25/BotPKM/tree/main/amigos-pc">GitHub</a>.</p>
+  <p class="ayuda">Pokémon Ópalo y Pokémon Añil son juegos de Eric Lostie. Descárgalos de <a href="https://lostiefangames.blogspot.com/" target="_blank" rel="noopener">su web</a>.</p>
+  <p><a href="./">Volver a BotPKM</a></p>
+</main>
+<script>
+// Solo se ve el tutorial del juego elegido. Sin JavaScript se ven los tres.
+const botones = [...document.querySelectorAll('#elegir button')], fichas = [...document.querySelectorAll('.juego')]
+function ver() {
+  const j = location.hash.slice(1)
+  if (j === 'twitch') return
+  fichas.forEach(f => { f.hidden = f.id !== j })
+  botones.forEach(b => b.setAttribute('aria-pressed', b.dataset.juego === j))
+}
+botones.forEach(b => { b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.juego); ver() } })
+fichas.forEach(f => { f.hidden = true })
+addEventListener('hashchange', ver)
+ver()
+</script>
+</body>
+</html>
