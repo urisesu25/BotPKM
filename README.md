@@ -8,6 +8,8 @@ Pokémon en equipo: hasta 12 amigos por el mismo mapa, desde el navegador. Los d
 - `servidor/`: las salas y el bot, para Cloudflare Workers con Durable Objects.
 - `fuente/`: el envoltorio en C del emulador y cómo compilarlo.
 
+- `murcia-pc/`: el modo juntos para el Pokémon Murcia original de ordenador (página `/murcia`). No incluye el juego; se instala sobre una copia del de cada uno.
+
 ## Equipos
 
 - En la sala se eligen los huecos de cada equipo: 2, 3, 4 o 6. Los 6 Pokémon del combate se reparten entre quienes estén: 3 cada uno si son dos, 1 cada uno si son seis.
