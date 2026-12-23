@@ -12,7 +12,7 @@ module Juntos
       when false then "f"
       when Integer then "i#{x};"
       when Float then "i#{x.to_i};"
-      when String then "s#{x.length}:#{x}"
+      when String then "s#{x.respond_to?(:bytesize) ? x.bytesize : x.length}:#{x}"
       when Symbol then poner(x.to_s)
       when Array then "[" + x.map { |y| poner(y) }.join + "]"
       when Hash then "{" + x.map { |k, v| poner(k) + poner(v) }.join + "}"
@@ -21,6 +21,7 @@ module Juntos
     end
 
     def self.leer(s)
+      s = s.dup.force_encoding("BINARY") if s.respond_to?(:force_encoding)       # en Ruby 3 se cuenta en letras; aquí, en octetos
       p = [0]
       r = uno(s, p, 0)
       raise Malo, "sobra" if p[0] != s.length
@@ -41,7 +42,8 @@ module Juntos
       when "s"
         f = s.index(":", p[0]); raise Malo, "texto" if !f || f - p[0] > 6
         n = s[p[0]...f].to_i; raise Malo, "texto" if n < 0 || f + 1 + n > s.length
-        p[0] = f + 1 + n; s[f + 1, n]
+        p[0] = f + 1 + n; t = s[f + 1, n]
+        t.respond_to?(:force_encoding) ? t.force_encoding("UTF-8") : t
       when "["
         l = []
         while s[p[0], 1] != "]"
@@ -64,7 +66,7 @@ module Juntos
       raise Malo, "fuera de sitio: #{x.inspect}" unless x.is_a?(Integer) && x >= a && x <= b
       x
     end
-    def self.texto(x, n); raise Malo, "texto" unless x.is_a?(String); x.gsub(/[\x00-\x1f\\<>]/, "")[0, n]; end
+    def self.texto(x, n); raise Malo, "texto" unless x.is_a?(String); raise Malo, "texto" if x.respond_to?(:valid_encoding?) && !x.valid_encoding?; x.gsub(/[\x00-\x1f\\<>]/, "")[0, n]; end
 
     # ---------------------------------------------------------------- Pokémon
     # nombre => [mínimo, máximo] (nil: puede faltar)

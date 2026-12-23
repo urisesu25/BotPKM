@@ -31,10 +31,11 @@ module Juntos
     end
   end
 
+  # (La clase llega hasta la siguiente, no hasta el primer «end» sin sangrar: en Ópalo hay alguno mal colocado.)
   # De los scripts del juego se cogen los métodos que recorren los cuatro puestos, para recorrerlos en el orden de todos
   def self.metodo(nombre)
     r = nil
-    fuentes.each { |t| next if t.include?("__clauses__aliased"); t.scan(/^class PokeBattle_Battle[ \t]*\n.*?^end/m) { |c| m = c[/^  def #{Regexp.escape(nombre)}(?![A-Za-z0-9_?]).*?^  end[ \t]*$/m]; r = m if m } }
+    fuentes.each { |t| next if t.include?("__clauses__aliased"); t.scan(/^class PokeBattle_Battle[ \t]*\n.*?(?=^class |^module |\z)/m) { |c| m = c[/^  def #{Regexp.escape(nombre)}(?![A-Za-z0-9_?]).*?^  end[ \t]*$/m]; r = m if m } }
     raise "no encuentro #{nombre}" unless r
     r
   end
@@ -55,7 +56,7 @@ module Juntos
     n = 0
     fuentes.each do |t|
       next unless t =~ /^class PokeBattle_(Battler|Move)/
-      t.scan(/^class (PokeBattle_(?:Battler|Move)\w*)[^\n]*\n(.*?)^end/m) do |clase, cuerpo|
+      t.scan(/^class (PokeBattle_(?:Battler|Move)\w*)[^\n]*\n(.*?)(?=^class |^module |\z)/m) do |clase, cuerpo|
         cuerpo.scan(/^  def [^\n]*\n.*?^  end[ \t]*$/m) do |m|
           next unless m =~ /^[^#\n]*(attacker\.lastTarget = |ownside=@battle\.sides|in 0(\.\.\.4|\.\.3)\b|[^.\w]rand\(7\)|0\.\.\.?party\.length|in @battle\.battlers\b)/
           k = Object.const_get(clase); nombre = m[/def ([\w?!=]+)/, 1]
@@ -81,7 +82,7 @@ module Juntos
 
   def self.cambiar_lados(b, quien)
     x, y = b.sides[0].effects, b.sides[1].effects
-    %w[Spikes ToxicSpikes StealthRock StickyWeb Reflect LightScreen AuroraVeil Tailwind].each { |n| k = PBEffects.const_get(n); x[k], y[k] = y[k], x[k] }
+    %w[Spikes ToxicSpikes StealthRock StickyWeb Reflect LightScreen AuroraVeil Tailwind].select { |n| PBEffects.const_defined?(n) }.each { |n| k = PBEffects.const_get(n); x[k], y[k] = y[k], x[k] }
     b.pbDisplay("¡#{quien.pbThis} intercambió los efectos de cada lado del campo!")
     0
   end
@@ -100,6 +101,8 @@ module Juntos
       def apuntado; @apuntado = true; end
       def lastTarget; @apuntado ? super : -1; end
       def pbTooHigh?(s); super(s.is_a?(Symbol) ? getConst(PBStats, s) : s); end
+      def fainted=(x); end                                   # Ópalo lo apunta en el puesto vacío, pero no existe: ya cuenta como debilitado
+      def pbGetLastPokeInTeam(i); @battle.pbGetLastPokeInTeam(i); end      # Ópalo la llama aquí, pero la función es del combate
       def pbObedienceCheck?(c); true; end                    # depende de las medallas de cada uno: aquí obedecen siempre
       def pbAbilitiesOnSwitchIn(*a); @battle.como_dueno { super }; end
     end
@@ -149,6 +152,13 @@ module Juntos
       def pbDoubleBattleAllowed?; true; end
 
       def pbDisplayPaused(m, *a, &c); super unless m.to_s.strip == ""; end      # entre personas no hay frase de despedida
+
+      # Ópalo hace hablar al rival en su último Pokémon, pero solo sabe hacerlo con un entrenador enfrente
+      def pbSendOut(i, p)
+        return super unless pbIsOpposing?(i) && (@pvp || @opponent.is_a?(Array))
+        pbSetSeen(p); @peer.pbOnEnteringBattle(self, p)
+        @scene.pbTrainerSendOut(i, p); @scene.pbResetMoveIndex(i)
+      end
 
       # ---------------------------------------------------- azar común
       def pbRandom(x)
@@ -223,7 +233,7 @@ module Juntos
         else b = nil
         end
         l = pbIsOpposing?(i) ? 1 : 0; o = pbGetOwnerIndex(i)
-        [@canon[i], c[0], c[1], b, t, @megaEvolution[l][o] == i, @ultraBurst[l][o] == i]
+        [@canon[i], c[0], c[1], b, t, @megaEvolution[l][o] == i, !!@ultraBurst && @ultraBurst[l][o] == i]
       end
       def poner_orden(o)
         i = @ver[o[0]]; c = @choices[i]
@@ -242,7 +252,7 @@ module Juntos
         end
         l = pbIsOpposing?(i) ? 1 : 0; q = pbGetOwnerIndex(i)
         @megaEvolution[l][q] = i if o[5]
-        @ultraBurst[l][q] = i if o[6]
+        @ultraBurst[l][q] = i if o[6] && @ultraBurst
       end
       def intercambiar
         return if otros.empty?
@@ -333,8 +343,9 @@ module Juntos
     %w[pbPriority pbAttackPhase pbEndOfRoundPhase pbOnActiveAll pbStartBattleCore pbSwitch pbCheckGlobalAbility].each do |n|
       t = metodo(n)
       t = t.gsub(/for (\w+) in 0\.\.\.4/) { "for #{$1} in @orden" }
+      t = t.gsub(/for (\w+) in battlers\b/) { "for #{$1} in Juntos.orden_puestos(self)" }      # Premonición sobre dos a la vez
       t = t.sub(/if i==0(\s+minpri=pri)/) { "if i==@orden[0]#{$1}" } if n == "pbPriority"
-      if n == "pbStartBattleCore"                              # un entrenador con un solo Pokémon contra dos personas
+      if n == "pbStartBattleCore" && !t.include?("sendout2 = nil")                              # un entrenador con un solo Pokémon contra dos personas
         a = t.length
         t = t.sub(/if sendout1<0 \|\| sendout2<0(\s+raise _INTL\("El oponente no tiene dos)/) { "if sendout1<0#{$1}" }
         t = t.sub("@battlers[3].pbInitialize(@party2[sendout2],sendout2,false)\n        pbDisplayBrief(_INTL(\"¡{1} envió\\r\\na {2} y {3}!\",\n           @opponent.fullname,@battlers[1].name,@battlers[3].name))\n        pbSendOut(1,@party2[sendout1])\n        pbSendOut(3,@party2[sendout2])",
@@ -342,6 +353,12 @@ module Juntos
         raise "pbStartBattleCore ha cambiado" if t.length == a || !t.include?("if sendout2>=0")
       end
       c.class_eval(t)
+    end
+    # Octopresa y Mandíbula Cepo guardan el puesto de quien sujeta, pero el juego lo compara con su número en el equipo, que cambia según quién mire
+    %w[pbCanSwitch? pbCanRun?].each do |n|
+      t = metodo(n); v = t.gsub(/i\.pokemonIndex==(thispkmn\.effects\[PBEffects::(?:Octolock|JawLock)User\])/) { "i.index==#{$1}" }
+      v = v.sub(/\A.*\n/) { $& + "return false if pkmnidxTo==-1 && !pbCanChooseNonActive?(idxPokemon)\n" } if n == "pbCanSwitch?" && v != t      # lo mismo que arriba, que aquí queda tapado
+      c.class_eval(v) if v != t
     end
     c.class_eval do
       alias ordenes_viejas pbCommandPhase

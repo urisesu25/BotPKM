@@ -11,13 +11,12 @@ module Juntos
     SAPSIPPER LIGHTNINGROD STORMDRAIN MOTORDRIVE THICKFAT FURCOAT FILTER SOLIDROCK STURDY NATURALCURE POISONHEAL SWIFTSWIM CHLOROPHYLL SANDRUSH SLUSHRUSH COMPETITIVE DEFIANT ELECTRICSURGE
     PSYCHICSURGE GRASSYSURGE MISTYSURGE PIXILATE AERILATE REFRIGERATE GALVANIZE NOGUARD SHADOWSHIELD PRISMARMOR ICESCALES FLUFFY WATERBUBBLE]
   PRECIO = 200000
-  DEPENDIENTE = [28, 57]
 
   class << self
     def regla(k); $PokemonGlobal && $PokemonGlobal.instance_variable_get("@juntos_" + k); end
     def poner_regla(k, v); $PokemonGlobal.instance_variable_set("@juntos_" + k, v); end
     def nuzlocke?; !!regla("nuzlocke"); end
-    def azar_del_juego?; $game_switches[105] == true; end     # el modo aleatorio que ya trae el Murcia: cambia los salvajes en cada encuentro
+    def azar_del_juego?; INTERRUPTORES_AZAR.any? { |n| $game_switches[n] == true }; end     # el modo aleatorio que ya trae el juego
     def azar?; !!regla("azar"); end
     def legendario?(sp); (@legendarios ||= LEGENDARIOS.select { |x| hasConst?(PBSpecies, x.to_sym) }.map { |x| getID(PBSpecies, x.to_sym) }).include?(sp); end
 
@@ -30,7 +29,7 @@ module Juntos
           else activar_nuzlocke if si?("Si un Pokémon se debilita, ya no se recupera. Solo vale el primero que captures en cada zona; los legendarios siempre valen. ¿Activarlo?") end
         when 1
           if azar? then poner_regla("azar", nil) if si?("¿Volver a los Pokémon de siempre?")
-          elsif azar_del_juego? && !si?("Tu partida ya usa el modo aleatorio del Murcia, que cambia los salvajes en cada encuentro. Esto cambiaría además los de los entrenadores. ¿Activarlo?") then next
+          elsif azar_del_juego? && !si?("Tu partida ya usa el modo aleatorio del juego, que cambia los salvajes en cada encuentro. Esto cambiaría además los de los entrenadores. ¿Activarlo?") then next
           else activar_azar(@sala || ajustes["codigo"]) if si?("Los Pokémon salvajes y los de los entrenadores serán otros. Los de la misma sala tendréis los mismos cambios. ¿Activarlo?") end
         else return
         end
@@ -43,7 +42,7 @@ module Juntos
       poner_regla("azar", s); @cambios = {}
     end
     def proponer_reglas(codigo)
-      return unless codigo =~ /\AMU(N?)(A?)-/
+      return unless codigo =~ /\A#{SIGLAS}(N?)(A?)-/
       n, a = $1 != "", $2 != ""
       activar_nuzlocke if n && !nuzlocke? && si?("Esta sala juega con Nuzlocke. ¿Activarlo en tu partida?")
       activar_azar(codigo) if a && !azar? && si?("Esta sala juega con Pokémon al azar. ¿Activarlo en tu partida?")
@@ -188,12 +187,12 @@ module Juntos
         end
       end
     end
-    # Un dependiente en Nueva Condomina, en el mismo sitio que en la versión de GBA. No se toca ningún archivo: se añade al cargar el mapa
+    # Un dependiente en la tienda que dice la ficha del juego. No se toca ningún archivo: se añade al cargar el mapa
     def poner_dependiente(id, mapa)
-      return unless pbGetMapNameFromId(id) == "Nueva Condomina" && mapa.width > DEPENDIENTE[0] && mapa.height > DEPENDIENTE[1]
+      return unless pbGetMapNameFromId(id) == TIENDA && mapa.width > DEPENDIENTE[0] && mapa.height > DEPENDIENTE[1]
       ev = RPG::Event.new(*DEPENDIENTE); ev.id = 990; ev.name = "Dependiente"
       pg = ev.pages[0]
-      pg.graphic.character_name = "NPC 07"; pg.graphic.direction = 2; pg.trigger = 0
+      pg.graphic.character_name = DIBUJO_DEPENDIENTE; pg.graphic.direction = 2; pg.trigger = 0
       pg.list = [RPG::EventCommand.new(355, 0, ["Juntos.dependiente if defined?(Juntos)"]), RPG::EventCommand.new(0, 0, [])]
       mapa.events[990] = ev
     rescue StandardError => e

@@ -58,14 +58,16 @@ module Juntos
         mandar(q, "B", [id, "DEJO", 1])
         return decir(mio ? "No puedes quedarte sin ningún Pokémon que pueda luchar." : "Nadie da nada: no hay intercambio.")
       end
-      t = suyo ? "#{nom} te da a #{suyo.name} (#{PBSpecies.getName(suyo.species)}#{suyo.isShiny? ? ', variocolor' : ''}), nivel #{suyo.level}#{suyo.item > 0 ? ', con ' + PBItems.getName(suyo.item) : ''}. Aquí tendrá #{PBAbilities.getName(suyo.ability)}." : "#{nom} no te da nada a cambio."
-      decir(t)
+      decir(describir(suyo, nom))
       if !si?((mio ? "Tú le das a #{mio.name}. " : "Tú no le das nada. ") + "¿Aceptas? Después se guardará la partida.")
         mandar(q, "B", [id, "DEJO", 1]); return decir("Intercambio cancelado.")
       end
       mandar(q, "B", [id, "VALE", 1])
       return decir("#{nom} no ha aceptado. No se ha cambiado nada.") unless esperar_carta(q, id, "VALE", "Esperando a que #{nom} acepte...", false)
       hacer_cambio(mio, suyo, nom)
+    end
+    def describir(suyo, nom)
+      suyo ? "#{nom} te da a #{suyo.name} (#{PBSpecies.getName(suyo.species)}#{suyo.isShiny? ? ', variocolor' : ''}), nivel #{suyo.level}#{suyo.item > 0 ? ', con ' + PBItems.getName(suyo.item) : ''}. Aquí tendrá #{PBAbilities.getName(suyo.ability)}." : "#{nom} no te da nada a cambio."
     end
     def hacer_cambio(mio, suyo, nom)
       i = mio && (0...$Trainer.party.length).find { |k| $Trainer.party[k].equal?(mio) }
@@ -168,6 +170,7 @@ module Juntos
 
     # -------------------------------------------------- combates en equipo contra entrenadores
     def juega_en_equipo?; !ajustes["solo"]; end
+    def combate_especial?; COMBATES_SOLO.any? { |n| $game_switches[n] }; end
     def enganchar_combates
       @retiradas = {}
       Object.class_eval do
@@ -189,7 +192,7 @@ module Juntos
     end
     def en_combate; v = @en_combate; @en_combate = true; yield; ensure @en_combate = v; end
     def pedir_ayuda(b)
-      return unless b.instance_of?(PokeBattle_Battle) && b.opponent && !b.player.is_a?(Array) && en_sala? && juega_en_equipo? && b.internalbattle
+      return unless b.instance_of?(PokeBattle_Battle) && b.opponent && !b.player.is_a?(Array) && en_sala? && juega_en_equipo? && b.internalbattle && !combate_especial?
       amigos = de_mi_equipo.select { |n| libre?(n) && @gente[n].equipo }
       return if amigos.empty?
       rival = (b.opponent.is_a?(Array) ? b.opponent : [b.opponent]).map { |t| t.fullname }.join(" y ")

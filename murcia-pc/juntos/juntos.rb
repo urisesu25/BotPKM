@@ -3,7 +3,8 @@
 # No cambia ningún archivo del juego. Sin entrar en una sala, el juego es el de siempre.
 module Juntos
   CARPETA = "../juntos/" unless const_defined?(:CARPETA)
-  %w[datos red combate cambio reglas aspecto].each { |f| load CARPETA + f + ".rb" }
+  ANIL = $juntos_juego == "anil"                          # Añil usa un Essentials mucho más nuevo: lo suyo está en anil.rb
+  (["juego_" + ($juntos_juego || "murcia"), "datos", "red"] + (ANIL ? ["cambio"] : ["combate", "cambio", "reglas", "aspecto"])).each { |f| load CARPETA + f + ".rb" }
 
   class << self
     # Se engancha cuando ya están cargados los scripts del juego
@@ -31,7 +32,8 @@ module Juntos
           @juntos.keys.each { |id| @juntos.delete(id).each { |x| x.dispose } unless hay[id] && @juntos[id][0].character.equal?(hay[id]) }
           hay.each do |id, g|
             g.en(@map)
-            s = (@juntos[id] ||= [Sprite_Character.new(@viewport1, g), Juntos::Cartel.new(@viewport1, g)])
+            v = Juntos::ANIL ? Spriteset_Map.viewport : @viewport1
+            s = (@juntos[id] ||= [Sprite_Character.new(v, g), Juntos::Cartel.new(v, g)])
             s.each { |x| x.update }
             s[0].oy = s[0].src_rect.height - 16 if g.character_name == Juntos::SURF      # metido en el agua, como se ve él
           end
@@ -60,10 +62,24 @@ module Juntos
 
     # ---------------------------------------------- menú
     def enganchar_menu
-      MenuHandlers.addEntry(:JUNTOS, "Jugar juntos", "menuPokegear", proc { |menu|
-        menu.pbEndScene; menu.endscene = false; menu.close = true
-        Juntos.pedir_menu
-      }, proc { true })
+      if defined?(MenuHandlers)
+        MenuHandlers.addEntry(:JUNTOS, "Jugar juntos", "menuPokegear", proc { |menu|
+          menu.pbEndScene; menu.endscene = false; menu.close = true
+          Juntos.pedir_menu
+        }, proc { true })
+      else                                                # menú clásico de Essentials: se añade una línea antes de «Opciones»
+        PokemonMenu_Scene.class_eval do
+          alias_method :juntos_elegir_viejo, :pbShowCommands
+          def pbShowCommands(l)
+            n = l.index { |x| x == _INTL("Opciones") } || l.length
+            r = juntos_elegir_viejo(l[0, n] + ["Jugar juntos"] + l[n..-1])
+            return r if r < n
+            return r - 1 if r > n
+            Juntos.pedir_menu
+            -1
+          end
+        end
+      end
       Scene_Map.class_eval do
         alias_method :juntos_update_viejo, :update
         def update(*a)
@@ -142,13 +158,14 @@ module Juntos
       case n
       when 0 then codigo = viejo
       when 1
-        r = elegir("¿Con qué reglas?", ["Normal", "Nuzlocke", "Pokémon al azar", "Nuzlocke y al azar", "Dejarlo"])
+        r = reglas_de_sala
         return if r > 3
-        codigo = "MU" + (r & 1 == 1 ? "N" : "") + (r >= 2 ? "A" : "") + "-" + (0...6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[rand(32), 1] }.join
+        codigo = SIGLAS + (r & 1 == 1 ? "N" : "") + (r >= 2 ? "A" : "") + "-" + (0...6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[rand(32), 1] }.join
       when 2
         codigo = Kernel.pbMessageFreeText("Escribe el código de la sala.", "", false, 15, 260).to_s.upcase.gsub(/\s/, "")
         return if codigo == ""
-        return decir("Ese código no vale. Es como MU-ABC234.") unless codigo =~ CODIGO
+        return decir("Ese código no vale. Es como #{SIGLAS}-ABC234.") unless codigo =~ CODIGO
+        return decir("Esa sala es de otro juego. Las de #{JUEGO} empiezan por #{SIGLAS}.") if codigo =~ /\A(MU|OP|AN)N?A?-/ && $1 != SIGLAS
       when 3 then return menu_reglas
       when 4 then return menu_aspecto
       else return
@@ -167,6 +184,7 @@ module Juntos
       decir("Estás en la sala #{codigo}, en el equipo #{COLORES[equipo_de(@yo)]}. Pasa el código a tus amigos.")
       proponer_reglas(codigo)
     end
+    def reglas_de_sala; elegir("¿Con qué reglas?", ["Normal", "Nuzlocke", "Pokémon al azar", "Nuzlocke y al azar", "Dejarlo"]); end
     def limpio(t); t.to_s.tr("áéíóúüñÁÉÍÓÚÜÑ", "aeiouunAEIOUUN").gsub(/[^A-Za-z0-9]/, "")[0, 14]; end
     def tic; Graphics.update; Input.update; pbUpdateSceneMap; end
 
@@ -203,7 +221,7 @@ module Juntos
         return contestar(x, false) unless si?(t + " Es amistoso: no pierdes nada.")
         contestar(x, true, [equipo_curado, Datos.entrenador($Trainer)]); esperar_foto(q, x[:id])
       when "equipo"
-        return contestar(x, false) if !juega_en_equipo? || $Trainer.ablePokemonCount == 0
+        return contestar(x, false) if !juega_en_equipo? || combate_especial? || $Trainer.ablePokemonCount == 0
         return contestar(x, false) unless si?("#{nom} ha empezado un combate contra #{Datos.texto(x[:datos], 40)}. ¿Te unes?")
         contestar(x, true, [$Trainer.party.map { |p| Datos.de(p) }, Datos.entrenador($Trainer)]); esperar_foto(q, x[:id])
       else contestar(x, false)
@@ -243,11 +261,11 @@ module Juntos
     c = Class.new(Game_Character) do
       attr_reader :nombre, :mapa, :visto, :ocupado, :equipo, :aspecto
       def en(m); @map = m; end
-      def color; Juntos.equipo_de(Juntos.gente.index(self) || 1) % 4; end
+      def color; Juntos.equipo_de((Juntos.gente.find { |n, g| g.equal?(self) } || [1])[0]) % 4; end
       def dibujo?
         return @hay if @mirado == @character_name
         @mirado = @character_name
-        @hay = @character_name.to_s != "" && !@character_name[/[\/\\:]|\.\./] && !!pbResolveBitmap("Graphics/Characters/" + @character_name)
+        @hay = @character_name.to_s != "" && (!@character_name[/[\/\\:]|\.\./] || @character_name == Juntos::SURF) && !!pbResolveBitmap("Graphics/Characters/" + @character_name)
       end
       def poner(c)
         @visto = Time.now.to_f
@@ -289,3 +307,4 @@ module Graphics
     end
   end
 end
+load Juntos::CARPETA + "anil.rb" if Juntos::ANIL

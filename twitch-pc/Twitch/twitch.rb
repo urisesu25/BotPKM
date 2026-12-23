@@ -271,3 +271,6 @@ module Graphics
     end
   end
 end
+
+# Juegos más nuevos (Essentials 21): lo que cambia va en otro archivo
+load "Twitch/twitch21.rb" if File.exist?("Twitch/twitch21.rb")
